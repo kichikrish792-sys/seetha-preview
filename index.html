@@ -2061,6 +2061,370 @@
   .hero .xrenter button{border-color:rgba(245,166,35,.65);
     background:linear-gradient(140deg,rgba(122,45,18,.72),rgba(10,101,95,.85))}
 </style>
+
+<style>
+  /* SEETHA v1 · Vision Pro multitasking: apps = floating windows INSIDE VR.
+     Never leave VR by default; real phone app only via explicit button. */
+  .webframe{width:100%;height:min(44vh,430px);min-height:230px;border:1px solid rgba(255,255,255,.35);
+    border-radius:18px;background:#fff;display:block}
+  .extrow{margin-top:12px}
+  .extrow .bigbtn{width:100%}
+  .wincontrols{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex!important;gap:4px;z-index:3}
+  .wincontrols button{width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;
+    border:1px solid rgba(245,166,35,.55);background:rgba(4,33,31,.6);color:#fff;
+    font-size:15px;line-height:1;display:grid;place-items:center}
+  .wincontrols button:hover,.wincontrols button.gaze-hover,.wincontrols button.hand-hover{background:rgba(245,166,35,.4)}
+  .winhead .wt{max-width:calc(100% - 250px)}
+  .winresize{position:absolute;right:4px;bottom:4px;width:34px;height:34px;z-index:4;cursor:nwse-resize;touch-action:none;
+    border-right:4px solid rgba(255,201,92,.75);border-bottom:4px solid rgba(255,201,92,.75);border-bottom-right-radius:26px}
+  .win.maxed{width:97%!important;height:96%!important;max-width:none!important;z-index:60!important;
+    transform:translate(calc(-50% + var(--anchorx,0px)),calc(-50% + var(--anchory,0px))) scale(1)!important}
+  /* side-by-side windows (landscape / desktop) */
+  #stage.wins-2 .win{width:min(47%,640px);height:min(88%,640px)}
+  #stage.wins-3 .win{width:min(36%,540px);height:min(86%,620px)}
+  #stage.wins-4 .win{width:min(40%,520px);height:min(64%,500px)}
+  #stage.wins-2 .winbody,#stage.wins-3 .winbody,#stage.wins-4 .winbody{padding:14px 16px;font-size:16px}
+  #stage.wins-2 .webframe,#stage.wins-3 .webframe,#stage.wins-4 .webframe{height:min(36vh,340px);min-height:180px}
+  #stage.wins-2 .win[data-win="home"],#stage.wins-3 .win[data-win="home"],#stage.wins-4 .win[data-win="home"],
+  #stage .win[data-win="home"]{width:min(62%,860px);height:min(88%,660px);z-index:70}
+  /* VR split: each eye is narrow, so windows arc/overlap like spatial panels;
+     active window front, others peek at the sides, dock tap switches. */
+  #stage.vr.wins-2 .win{width:64%;height:92%}
+  #stage.vr.wins-3 .win{width:58%;height:90%}
+  #stage.vr.wins-4 .win{width:54%;height:86%}
+  #stage.vr .win[data-win="home"]{width:88%;height:100%}
+  #stage.vr .wincontrols button{width:30px;height:30px;min-height:30px;font-size:13px}
+  #stage.vr .winhead .wt{max-width:calc(100% - 205px);font-size:15.5px}
+  /* portrait phone: windows stack top/bottom, still both visible */
+  @media(max-width:640px) and (orientation:portrait){
+    #stage.wins-2 .win{width:94%;height:45%}
+    #stage.wins-3 .win{width:94%;height:30%}
+    #stage.wins-4 .win{width:94%;height:22.5%}
+    #stage .win[data-win="home"]{width:94%;height:min(88%,640px)}
+    .winhead .wt{max-width:calc(100% - 215px);font-size:16px}
+    .wincontrols button{width:31px;height:31px;min-height:31px}
+  }
+  /* dock: open windows live here, minimized dimmed with dot */
+  .dock button.minwin{opacity:.55}
+  .dock button.minwin::after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);
+    width:6px;height:6px;border-radius:50%;background:#ffc95c}
+  .dock.many button{flex:1 1 0;width:auto;min-width:0}
+  .dock.many button small{display:none}
+  #stage.vr .dock.many button{max-width:44px}
+  .wintabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:6px 10px 0;position:relative;z-index:25}
+  .wintabs:empty{display:none}
+  .wintabs button{border:1px solid rgba(255,255,255,.35);background:rgba(4,33,31,.55);color:#fff;
+    border-radius:999px;padding:5px 14px;font-size:13.5px;font-weight:700;min-height:34px;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .wintabs button.act{background:rgba(245,166,35,.55)}
+  .wintabs button.minwin{opacity:.55}
+  #stage.vr .wintabs{display:none}
+  #stage .win[data-win="library"],#stage .win[data-win="guide"]{width:min(72%,900px);height:min(90%,680px);z-index:65}
+  #stage.vr .win[data-win="library"],#stage.vr .win[data-win="guide"]{width:88%;height:96%}
+  .chatpanel{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+  .chatpanel .bubble{align-self:flex-end;max-width:88%}
+  .chatpanel .bubble.seetha{align-self:flex-start}
+  /* multitasking: EVERY open window stays visible (old single-window
+     rules hid inactive windows on mobile and in VR split) */
+  #stage:not(.tv) .win{display:flex!important}
+  .winhead{justify-content:flex-start;padding-left:20px}
+  .winhead .wt{text-align:left}
+  .urlbar{flex-wrap:wrap}
+  .urlbar input{flex:1 1 150px}
+  @media(orientation:portrait){
+    #stage.vr.wins-2 .win{width:88%;height:45%}
+    #stage.vr.wins-3 .win{width:88%;height:30%}
+    #stage.vr.wins-4 .win{width:88%;height:22.5%}
+  }
+  .readyflag{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#ffc95c}
+</style>
+
+<style>
+  /* SEETHA v1 · Quest floating screens: room-anchored presets, recline tilt,
+     palm-up + wrist micro menu, direct pinch close / dashed ray far,
+     glass translucency, hand outline over the screen behind the hand. */
+  #stage{--glassA:.88;--reclineX:0deg;--reclineY:0px}
+  #stage.recline{--reclineX:-16deg;--reclineY:-4vh}
+  .win{background:linear-gradient(165deg,rgba(10,101,95,var(--glassA)),rgba(4,33,31,var(--glassA)))!important;
+    transform:translate(calc(-50% + var(--wx,0px) + var(--anchorx,0px)),calc(-50% + var(--wy,0px) + var(--anchory,0px) + var(--reclineY)))
+      rotateY(var(--tilt,-3deg)) rotateX(var(--reclineX)) scale(var(--ws,1))!important}
+  .win.dragging{transform:translate(calc(-50% + var(--wx,0px) + var(--anchorx,0px)),calc(-50% + var(--wy,0px) + var(--anchory,0px) + var(--reclineY)))
+      rotateX(calc(var(--reclineX)*.4)) scale(calc(var(--ws,1)*1.02))!important}
+  .dock,.kb{background:linear-gradient(180deg,rgba(18,128,138,var(--glassA)),rgba(4,33,31,var(--glassA)))!important}
+  /* dashed ray when the hand is far; solid + short when close (direct pinch) */
+  .handray.far .rayline{stroke-dasharray:3 15;stroke-linecap:round;opacity:.92}
+  .handray.direct .rayline{stroke-dasharray:none;stroke-width:3.5}
+  .handray.direct .rayring{stroke:#7fe7d2;fill:rgba(127,231,210,.22)}
+  /* wrist micro menu: floats at the wrist, palm-up opens it */
+  .wristmenu{position:absolute;z-index:33;display:none;gap:6px;padding:7px;border-radius:999px;
+    transform:translate(-50%,-130%);pointer-events:auto;
+    background:linear-gradient(180deg,rgba(18,128,138,.82),rgba(4,33,31,.88));
+    border:1px solid rgba(255,201,92,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 20px 46px rgba(0,0,0,.55),0 1px 0 rgba(255,246,224,.25) inset}
+  .wristmenu.show{display:flex}
+  .wristmenu button{white-space:nowrap;min-width:52px;min-height:46px;border-radius:999px;padding:5px 9px;
+    border:1px solid rgba(255,246,224,.35);background:rgba(255,246,224,.13);color:#fff6e0;
+    font-size:12px;font-weight:800;line-height:1.15}
+  .wristmenu button.on{background:rgba(245,166,35,.55);border-color:#ffc95c}
+  .wristmenu button.hand-hover,.wristmenu button.gaze-hover{background:rgba(245,166,35,.75);color:#2a1802}
+  #stage.vr .wristmenu button{min-width:44px;min-height:42px;font-size:10.5px;padding:4px 6px}
+  /* keyboard context pill: separate pill above the tilted keyboard */
+  .kbcontext{position:absolute;left:50%;top:-20px;transform:translateX(-50%);z-index:3;
+    width:max-content;max-width:92%;padding:6px 16px;border-radius:999px;pointer-events:none;
+    background:linear-gradient(140deg,#ffc95c,#f5a623);color:#2a1802;
+    font-size:13.5px;font-weight:800;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 12px 28px rgba(0,0,0,.45)}
+  .kbwrap{rotate:0deg}
+  #stage.recline .kbwrap{transform:translate(calc(-50% + var(--kbx,0px) + var(--anchorx,0px)),calc(var(--kby,0px) + var(--anchory,0px) - 3vh)) rotateX(26deg) scale(var(--kbs,1))}
+  .win.maxed{transform:translate(calc(-50% + var(--anchorx,0px)),calc(-50% + var(--anchory,0px) + var(--reclineY))) rotateX(var(--reclineX)) scale(1)!important}
+  .roompreset-note{color:#ffe9bd}
+  @media(max-width:640px){.wristmenu{gap:4px;padding:6px}.wristmenu button{min-width:0;font-size:10.5px;padding:5px 7px}}
+</style>
+<style>
+  /* SEETHA v1 · video-style palm menu + round app grid + floating keyboard.
+     Palm up = round wrist buttons on the wrist; pinch Apps = round app
+     icons floating in the room (no panel), swipe = next page of apps.
+     App window floats above a dark tilted keyboard; both hands type,
+     white hand outline over the UI. Big Screen / cinema / room presets
+     keep the multitasking windows behind. */
+  .handray .skel,.handray .joints{display:none!important}
+  .handray .rayring2{fill:rgba(255,255,255,.1);stroke:#fff;stroke-width:3;
+    filter:drop-shadow(0 1px 7px rgba(0,0,0,.8))}
+  .handray.pinch2 .rayring2{fill:rgba(61,255,142,.45);stroke:#3dff8e}
+  .kbkey.hand2-hover{background:#2f7bff!important;color:#fff;transform:translateY(-4px) scale(1.09);
+    outline:3px solid #fff!important;outline-offset:1px;z-index:2}
+  /* --- palm grid: icons float in the room, panel gone --- */
+  #stage .win[data-win="home"],#stage .win[data-win="library"]{
+    width:min(74%,780px);height:min(92%,640px);
+    background:transparent!important;border:0!important;box-shadow:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #stage .win[data-win="home"] .winhead,#stage .win[data-win="library"] .winhead{display:none}
+  #stage .win[data-win="home"] .winbody,#stage .win[data-win="library"] .winbody{
+    padding:8px 14px 2px;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+  .palmhead{display:flex;align-items:center;justify-content:center;gap:10px;flex:none;
+    color:#fff;font-weight:800;font-size:17px;letter-spacing:.04em;
+    text-shadow:0 2px 12px rgba(0,0,0,.75);margin-bottom:10px}
+  .palmhead .seetha-mark{width:26px;height:26px}
+  .palmhead small{font-weight:700;color:rgba(255,255,255,.82);font-size:13px}
+  .palmgrid{flex:1 1 auto;min-height:0;display:grid;align-content:center;
+    grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px;touch-action:pan-y;
+    animation:palmPage .32s cubic-bezier(.2,.9,.25,1)}
+  @keyframes palmPage{from{opacity:0;transform:translateX(var(--pagedir,26px)) scale(.97)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){.palmgrid{animation:none}}
+  .palmgrid .app{background:transparent;border:0;border-radius:24px;padding:6px 2px 4px;
+    min-height:0;gap:7px;font-size:14.5px;font-weight:700;color:#fff;
+    text-shadow:0 2px 10px rgba(0,0,0,.85)}
+  .palmgrid .app .tile{width:min(76px,92%);height:auto;aspect-ratio:1;border-radius:50%;
+    box-shadow:0 16px 34px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.4) inset;
+    transition:transform .16s ease}
+  .palmgrid .app .tile svg{width:52%;height:52%}
+  .palmgrid .app:hover,.palmgrid .app.hand-hover,.palmgrid .app.gaze-hover{
+    background:transparent;outline:0;transform:none}
+  .palmgrid .app:hover .tile,.palmgrid .app.hand-hover .tile,.palmgrid .app.gaze-hover .tile{
+    transform:translateY(-5px) scale(1.16);
+    box-shadow:0 22px 44px rgba(0,0,0,.55),0 0 0 3px rgba(255,255,255,.9)}
+  .palmgrid .app:active .tile{transform:scale(.94)}
+  .palmfoot{flex:none;display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px}
+  .palmnav{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;flex:none;
+    border:1px solid rgba(255,255,255,.45);background:rgba(16,22,36,.55);color:#fff;
+    font-size:20px;line-height:1;display:grid;place-items:center;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .palmnav.hand-hover,.palmnav.gaze-hover,.palmnav:hover{background:rgba(255,255,255,.32)}
+  .palmdots{display:flex;gap:8px;align-items:center}
+  .palmdot{width:26px;height:26px;min-height:26px;border-radius:50%;border:0;padding:0;
+    background:transparent;display:grid;place-items:center}
+  .palmdot span{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.45);
+    box-shadow:0 1px 6px rgba(0,0,0,.7);transition:transform .15s ease,background .15s ease}
+  .palmdot.act span{background:#fff;transform:scale(1.45)}
+  .palmdot.hand-hover span,.palmdot.gaze-hover span{background:#fff;transform:scale(1.5)}
+  .palmhint{flex:none;text-align:center;color:rgba(255,255,255,.88);font-size:13px;
+    font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.8);margin-top:6px}
+  .win[data-win="home"] .homesearch{flex:none;margin:12px auto 0;width:min(92%,520px);
+    background:rgba(16,22,36,.58);border-color:rgba(255,255,255,.4);color:#fff}
+  .win[data-win="home"] .wingrab,.win[data-win="library"] .wingrab{padding:8px 0 4px}
+  .win[data-win="home"] .wingrab span,.win[data-win="library"] .wingrab span{
+    width:120px;height:7px;background:rgba(255,255,255,.65)}
+  .library .tile{border-radius:50%}
+  /* --- wrist buttons: round, on the wrist, like the video --- */
+  .wristmenu{background:transparent!important;border:0!important;box-shadow:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    gap:12px;padding:0;transform:translate(-50%,-118%)}
+  .wristmenu button{min-width:0;min-height:0;border:0;background:transparent;padding:0;
+    display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;
+    font-size:11.5px;font-weight:800;text-shadow:0 2px 9px rgba(0,0,0,.9)}
+  .wristface{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(22,30,48,.62);border:1.5px solid rgba(255,255,255,.55);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 16px 34px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.35) inset;
+    transition:transform .15s ease,background .15s ease}
+  .wristface .tile{width:34px;height:34px;border-radius:50%;box-shadow:none}
+  .wristface .tile svg{width:20px;height:20px}
+  .wristmenu button:hover .wristface,.wristmenu button.hand-hover .wristface,
+  .wristmenu button.gaze-hover .wristface{background:rgba(255,255,255,.9);transform:scale(1.14)}
+  .wristmenu button.on .wristface{background:#2f7bff;border-color:#fff}
+  #stage.vr .wristface{width:46px;height:46px}
+  #stage.vr .wristface .tile{width:28px;height:28px}
+  #stage.vr .wristmenu button{font-size:10px;min-width:0;min-height:0;padding:0}
+  /* --- floating keyboard: dark tilted slab below the window --- */
+  .kbwrap{width:min(96%,920px);
+    transform:translate(calc(-50% + var(--kbx,0px) + var(--anchorx,0px)),calc(var(--kby,0px) + var(--anchory,0px)))
+      perspective(980px) rotateX(19deg) scale(var(--kbs,1))}
+  .kbwrap.dragging{
+    transform:translate(calc(-50% + var(--kbx,0px) + var(--anchorx,0px)),calc(var(--kby,0px) + var(--anchory,0px)))
+      perspective(980px) rotateX(7deg) scale(calc(var(--kbs,1)*1.02))}
+  #stage.recline .kbwrap{
+    transform:translate(calc(-50% + var(--kbx,0px) + var(--anchorx,0px)),calc(var(--kby,0px) + var(--anchory,0px) - 3vh))
+      perspective(980px) rotateX(28deg) scale(var(--kbs,1))}
+  .kb,#stage .kb{background:linear-gradient(180deg,rgba(38,54,82,.94),rgba(20,30,50,.96))!important;
+    border:1px solid rgba(255,255,255,.28);border-radius:24px;
+    box-shadow:0 44px 80px rgba(0,0,0,.65),0 2px 0 rgba(255,255,255,.18) inset}
+  .kbcontext{background:rgba(16,22,36,.88);color:#fff;border:1px solid rgba(255,255,255,.35)}
+  .kbtitle{color:#dbe7ff}
+  .kbdragpill{background:rgba(255,255,255,.55);box-shadow:none}
+  .kbwrap.grab-hover .kbdragpill,.kbwrap.dragging .kbdragpill{background:#fff}
+  .kbdraghint{color:rgba(219,231,255,.75)}
+  .kbtopbtn{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff}
+  .kbpreview{background:rgba(10,16,28,.9);border-color:rgba(255,255,255,.3);color:#fff}
+  .kbpreview .kbtext.empty{color:rgba(219,231,255,.55)}
+  .kbcaret{background:#2f7bff}
+  .kbsuggest{display:flex;gap:8px;margin-top:8px}
+  .kbsug{flex:1 1 0;min-width:0;min-height:40px;border-radius:999px;padding:6px 10px;
+    border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:#eaf1ff;
+    font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kbsug:hover,.kbsug.hand-hover,.kbsug.gaze-hover{background:#2f7bff;color:#fff;transform:translateY(-2px)}
+  .kbkey{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.16);color:#fff;
+    border-radius:11px;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+  .kbkey:hover{background:rgba(255,255,255,.26)}
+  .kbkey.hand-hover,.kbkey.gaze-hover{background:#fff!important;color:#14203a;
+    outline:3px solid #2f7bff!important}
+  .kbkey.pressed{background:#2f7bff!important;color:#fff}
+  .kbkey.util{background:rgba(255,255,255,.07);color:#c9d8f5}
+  .kbkey.action{background:#2f7bff;color:#fff;border-color:#2f7bff}
+  .kbkey.on{background:rgba(47,123,255,.55);color:#fff}
+  .kbhint{color:rgba(219,231,255,.85)}.kbhint b{color:#fff}
+  /* --- big screen + cinema: window fills the room wall --- */
+  #stage.bigscreen.wins-1 .win:not([data-win="home"]):not([data-win="library"]){
+    width:min(96%,1320px);height:94%}
+  #stage.vr.bigscreen.wins-1 .win:not([data-win="home"]):not([data-win="library"]){
+    width:96%;height:96%}
+  #stage.cinema .win[data-win="youtube"]{width:min(97%,1360px);height:96%}
+  #stage.vr.cinema .win[data-win="youtube"]{width:97%;height:97%}
+  #stage.cinema .ytframe{max-height:62vh}
+  /* --- browser tabs + address bar --- */
+  .browsertabs{display:flex;gap:6px;align-items:flex-end;margin-bottom:0;overflow:hidden}
+  .btab{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;min-height:42px;
+    padding:7px 8px 7px 13px;border-radius:14px 14px 0 0;border:1px solid rgba(255,255,255,.25);
+    border-bottom:0;background:rgba(10,16,28,.45);color:rgba(255,255,255,.78);
+    font-size:14px;font-weight:700}
+  .btab.act{background:rgba(255,255,255,.92);color:#14203a}
+  .btab .bt-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  .btab .bt-x{flex:none;width:26px;height:26px;min-height:26px;border-radius:50%;border:0;
+    background:transparent;color:inherit;font-size:14px;line-height:1;padding:0}
+  .btabnew{flex:none;width:42px;height:42px;min-height:42px;border-radius:50%;padding:0;
+    border:1px solid rgba(255,255,255,.4);background:rgba(16,22,36,.55);color:#fff;font-size:21px}
+  .btab.hand-hover,.btab.gaze-hover,.btabnew.hand-hover,.btabnew.gaze-hover{
+    outline:3px solid #2f7bff;outline-offset:1px}
+  .addrbar{display:flex;gap:7px;align-items:center;padding:8px;border-radius:0 16px 16px 16px;
+    background:rgba(255,255,255,.92);margin-bottom:12px}
+  .addrbtn{flex:none;width:42px;height:42px;min-height:42px;border-radius:50%;padding:0;border:0;
+    background:rgba(20,32,58,.08);color:#14203a;font-size:18px;line-height:1}
+  .addrbtn:disabled{opacity:.32}
+  .addrbtn.hand-hover,.addrbtn.gaze-hover{background:#2f7bff;color:#fff}
+  .addrbar input{flex:1;min-width:0;border:0;border-radius:999px;background:rgba(20,32,58,.08);
+    color:#14203a;padding:11px 16px;font:inherit;font-size:15.5px;font-weight:700}
+  .addrbar .chipbtn{flex:none;background:#2f7bff;color:#fff;border-color:#2f7bff}
+  /* --- YouTube category grid, swipe pages --- */
+  .ytgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px;
+    touch-action:pan-y;animation:palmPage .32s cubic-bezier(.2,.9,.25,1)}
+  @media(prefers-reduced-motion:reduce){.ytgrid{animation:none}}
+  .ytcard{border:0;border-radius:16px;padding:0;overflow:hidden;text-align:left;color:#fff;
+    min-height:0;background:rgba(10,16,28,.6)}
+  .ytthumb{aspect-ratio:16/9;display:grid;place-items:center;font-size:26px;
+    text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .ytcard span{display:block;padding:7px 9px 9px;font-size:13.5px;font-weight:800;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ytcard:hover,.ytcard.hand-hover,.ytcard.gaze-hover{outline:3px solid #fff;outline-offset:1px}
+  @media(max-width:640px){.ytgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  /* --- fit: VR eyes + portrait + short landscape --- */
+  #stage.vr .win[data-win="home"],#stage.vr .win[data-win="library"]{width:94%;height:100%}
+  #stage.vr .palmgrid{gap:12px 8px}
+  #stage.vr .palmgrid .app{font-size:12.5px;gap:5px}
+  #stage.vr .palmgrid .app .tile{width:min(58px,94%,13vh)}
+  #stage.vr .palmhead{font-size:14.5px;margin-bottom:6px}
+  #stage.vr .palmhint{display:none}
+  @media(orientation:portrait){
+    #stage.vr .palmgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 6px}
+    #stage.vr .palmgrid .app .tile{width:min(48px,94%)}
+  }
+  .palmgrid .seetha-tile{border-radius:50%;overflow:hidden}
+  @media(max-width:640px) and (orientation:portrait){
+    #stage .win[data-win="home"],#stage .win[data-win="library"]{width:96%;height:min(94%,620px)}
+    #stage .win[data-win="home"] .winbody,#stage .win[data-win="library"] .winbody{padding-top:58px}
+    .palmgrid{gap:14px 8px}
+    .palmgrid .app{font-size:13px}
+    .palmgrid .app .tile{width:min(62px,94%)}
+    .wristmenu{gap:9px}
+    .wristface{width:50px;height:50px}
+    .kbsug{font-size:14px;padding:6px 6px}
+    .kbkey.util{font-size:11.5px}
+    .kbkey.action{font-size:13px}
+    .kbkey small{display:none}
+    .addrbar{gap:5px;padding:7px}
+    .addrbtn{width:34px;height:38px;min-height:38px;font-size:16px}
+    .addrbar input{font-size:13.5px;padding:10px 11px}
+    .addrbar .chipbtn{padding:9px 14px;font-size:15px}
+    .btab{font-size:13px;padding-left:10px}
+  }
+  @media(orientation:landscape) and (max-height:560px){
+    #stage .win[data-win="home"],#stage .win[data-win="library"]{width:min(66%,760px);height:100%}
+    .palmgrid{gap:8px 10px}
+    .palmgrid .app{font-size:12px;gap:4px}
+    .palmgrid .app .tile{width:clamp(40px,12vh,58px)}
+    .palmhead{margin-bottom:4px;font-size:14px}
+    .palmhint{display:none}
+    .palmfoot{margin-top:6px}
+    .win[data-win="home"] .homesearch{min-height:36px;margin-top:7px}
+    #stage.vr .win[data-win="home"],#stage.vr .win[data-win="library"]{width:92%}
+    #stage.vr .palmgrid .app .tile{width:clamp(36px,11vh,50px)}
+  }
+</style>
+
+<style>
+  /* SEETHA v1 · kai theriyala fix: periya status + Retry/Flip, skeleton outline, gaze dot */
+  .handhud{width:min(94%,540px);max-width:94%;border-radius:24px;padding:12px 16px 13px;pointer-events:none}
+  .hh-status{font-size:16.5px;white-space:normal;text-align:center;line-height:1.35}
+  .hh-guide{display:none;margin-top:6px;font-size:14px;font-weight:700;line-height:1.45;color:#ffe9bd;text-align:center}
+  .handhud.warn .hh-guide,.handhud.err .hh-guide,.handhud.load .hh-guide{display:block}
+  .hh-btns{display:none;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+  .handhud.warn .hh-btns,.handhud.err .hh-btns,.handhud.load .hh-btns{display:flex}
+  .hh-retry,.hh-flip{display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;
+    min-height:54px;padding:12px 24px;border-radius:999px;font-size:17px;font-weight:800;letter-spacing:.02em;color:#fff}
+  .hh-retry{border:2px solid rgba(255,201,92,.95);background:linear-gradient(140deg,#f5a623,#d97706);
+    box-shadow:0 10px 26px rgba(245,166,35,.45)}
+  .hh-flip{border:2px solid rgba(127,231,210,.85);background:rgba(10,101,95,.85)}
+  .hh-retry:active,.hh-flip:active{transform:scale(.97)}
+  .handray .skel{display:block!important;fill:none;stroke:rgba(255,255,255,.96);stroke-width:4;
+    stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(11,85,99,.95))}
+  .handray .joint{display:block!important;fill:#ffc95c;stroke:#063b3a;stroke-width:1.8;
+    filter:drop-shadow(0 0 5px rgba(245,166,35,.9))}
+  .handray .rayline{stroke-width:6}
+  .handray .rayring{stroke-width:4}
+  .gazedot{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);z-index:34;
+    border-radius:50%;pointer-events:none;display:none;
+    background:conic-gradient(#ffc95c calc(var(--p,0)*1turn),rgba(255,255,255,.25) 0);
+    -webkit-mask:radial-gradient(circle,transparent 11px,#000 12px);mask:radial-gradient(circle,transparent 11px,#000 12px);
+    filter:drop-shadow(0 1px 7px rgba(0,0,0,.85))}
+  .gazedot::after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;
+    background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 8px #fff}
+  #stage.vr .handhud{top:40px;padding:9px 12px 10px}
+  #stage.vr .hh-status{font-size:14px}
+  #stage.vr .hh-guide{font-size:12px}
+  #stage.vr .hh-retry,#stage.vr .hh-flip{min-height:46px;padding:9px 18px;font-size:15px}
+  @media(orientation:landscape) and (max-height:560px){
+    .handhud{top:38px}.hh-guide{font-size:12.5px}
+    .hh-retry,.hh-flip{min-height:46px;padding:9px 18px;font-size:15px}
+  }
+</style>
 </head>
 <body>
 <main class="wrap" id="home">
@@ -2112,15 +2476,17 @@
     <ol class="steps">
       <li>First time <b>setup</b> varum pa — name, language, camera permission. <b>Account / password illa.</b> Vena-na <b>Skip</b> pannalam.</li>
       <li><b>Enter VR Box Mode</b> tap panni, camera <b>Allow</b> kudunga. Room mela <b>3D apps screen</b> varum.</li>
-      <li>App open panna: <b>tap pannunga</b>, illa stick line-a app mela vechu <b>thumb + index pinch</b> pannunga. WhatsApp, Instagram, Google, YouTube ellam open aagum; YouTube video Seetha ullaye play aagum.</li>
+      <li>App open panna: <b>tap pannunga</b>, illa stick line-a app mela vechu <b>thumb + index pinch</b> pannunga. WhatsApp, Instagram, Google, YouTube ellam <b>Seetha VR-kulla floating window-a</b> open aagum — direct-a phone app-kulla pogadhu. Innoru app tap panna <b>pakkathula innoru window</b> varum, Vision Pro maari multitasking: rendu moonu window onna use pannalam, dock-la tap panni switch pannalam, window-a nagathalam / zoom / minimize / close pannalam.</li>
       <li>Floating dock-la <b>Pinnaadi / Apps / YouTube / Physio / Kai / Options / Veliya</b>. <b>Options</b>-la room, Lock Place, kai, keyboard, voice, environment, settings ellame irukku. <b>Apps</b> tap panna marupadiyum app grid varum.</li>
-      <li><b>Chat / Search / WhatsApp message</b> box tap panna, keela <b>floating keyboard</b> varum pa — real keyboard maari saanjhu midhakkum, unga kai adhu mela irukkum. Stick line-a letter mela vechu <b>pinch</b> illa <b>air-click</b> (index finger bend panni vidunga) panna type aagum. Keyboard mela bar-a pinch pidichu <b>enga venalum nagathalam</b>.</li>
-      <li><b>Gestures:</b> rendu viral / rendu kai <b>pinch zoom</b>, kaiya <b>left/right swipe</b> panna next app / video, <b>up/down swipe</b> panna scroll aagum.</li>
+      <li><b>Palm up</b> kaatuna wrist mela <b>round buttons</b> varum pa. <b>Apps</b> pinch panna <b>round app icons</b> room-la float aagum — kaiya <b>left/right swipe</b> panna adutha page of apps, app pinch panna window open aagum, windows pinnadiye irukkum.</li>
+      <li><b>Chat / Search / WhatsApp / browser address</b> tap panna, window-ku keela <b>tilted floating keyboard</b> varum pa. <b>Rendu kaiyum</b> letter mela vechu <b>pinch</b> panna type aagum, mela <b>word suggestions</b>-um varum. Kai <b>white outline</b>-oda screen-ku munnaadi theriyum. Keyboard mela bar-a pinch pidichu <b>nagathalam</b>.</li>
+      <li><b>Big Screen:</b> Options / wrist button-la window room wall maari perusa aagum. <b>Kitchen / Living / Bed</b> preset screen-a room-la anchor pannum, window-a pinch pidichu <b>room to room nagathalam</b>. <b>Cinema</b> bed-la paduthu paakka recline aagi periya screen varum. Browser-la <b>tabs + address bar</b>, YouTube grid <b>swipe</b> panna adutha page.</li>
+      <li><b>Gestures:</b> rendu viral / rendu kai <b>pinch zoom</b> (keyboard-la rendu kai type), grid-la <b>swipe = adutha page</b>, <b>up/down swipe</b> panna scroll aagum.</li>
       <li><b>WebXR Spatial AR:</b> phone support panna, adhu dhaan full mode pa — real room passthrough, head tracking-la window room-la nikkum, kai pinch select. Support illana Seetha automatic-a Passthrough AR / VR Box mode-ku fallback aagum, onnum break aagaadhu.</li>
       <li><b>Lock Place:</b> head thiruppuna app grid room-la adhe place-la nikkura maari counter-move aagum. Phone VR box-la room depth tracking illa pa, idhu <b>approximate</b> dhaan — <b>Settings → Lock Place</b>-la ON/OFF pannalam.</li>
       <li><b>Drawing</b> app-la Iron Man maari draw pannalam, <b>Dr.Kichi Physio</b>-la joints, ROM angle, rep count varum.</li>
     </ol>
-    <p class="note">Seetha-ku <b>thani look, thani colour, senganthal malar logo</b> pa — aana use pandradhu smooth spatial feel dhaan: room mela window, pinch select, dock. Eye tracking / 6DoF illa; WhatsApp, Instagram, YouTube app/browser-la dhaan open aagum.</p>
+    <p class="note">Seetha-ku <b>thani look, thani colour, senganthal malar logo</b> pa — aana use pandradhu smooth spatial feel dhaan: room mela window, pinch select, dock. Eye tracking / 6DoF illa. Ella app-um first <b>Seetha window-kulla</b> dhaan varum; real phone app venum-na window-kulla irukura <b>“Real App Open Pannu”</b> button-a neenga tap panna mattum dhaan VR vittu pogum.</p>
   </div>
 </main>
 
@@ -2128,7 +2494,7 @@
   <div class="permcard">
     <h2 id="permTitle"><span class="seetha-mark" aria-hidden="true"></span> Permission Kudunga Pa</h2>
     <p><b>Camera</b> — unga room passthrough-la theriya. <b>Mic</b> — Seetha voice command kekka. Permission ketta <b>Allow</b> kudunga.</p>
-    <p><b>Apps:</b> WhatsApp, Instagram, Google maari app tap panna andha app open aagum. First time Chrome <b>“Open in app?”</b> ketta <b>Open / Allow</b> kudunga.</p>
+    <p><b>Apps:</b> WhatsApp, Instagram, Google maari app tap panna <b>Seetha VR-kulla floating window</b> open aagum, phone app-kulla direct-a pogadhu. Real app venum-na window-kulla <b>“Real App Open Pannu”</b> button tap pannunga.</p>
     <p><b>Full screen:</b> Start tap panna full screen aagum. Website name mela varama irukka, Chrome <b>⋮ → Add to Home screen</b> panni icon-la irundhu open pannunga.</p>
     <button class="bigbtn" id="permStart" type="button">Permission Kuduthu Start Pannu</button>
     <button class="bigbtn ghost" id="permCancel" type="button">Cancel</button>
@@ -2296,16 +2662,18 @@ var EXT={
  phone:"tel:",messages:"sms:",muse:"https://muse.ai/",call:"tel:",sms:"sms:"
 };
 var EXT_WEB={whatsapp:"https://wa.me/",instagram:"https://www.instagram.com/",google:"https://www.google.com/",chrome:"https://www.google.com/",youtube:"https://www.youtube.com/",maps:"https://www.google.com/maps",gmail:"https://mail.google.com/",photos:"https://photos.google.com/",spotify:"https://open.spotify.com/",amazon:"https://www.amazon.in/",flipkart:"https://www.flipkart.com/",playstore:"https://play.google.com/store",muse:"https://muse.ai/"};
-/* tiles that open the real phone app straight away */
-var DIRECT={whatsapp:1,instagram:1,google:1,chrome:1,maps:1,gmail:1,
- phone:1,messages:1,spotify:1,amazon:1,flipkart:1,playstore:1,phonesettings:1,muse:1};
+/* Multitasking rule: app tap = floating window INSIDE Seetha VR.
+   The real phone app opens ONLY from an explicit button inside the window. */
+var DIRECT={};
 
 /* ---------- state ---------- */
 var S={
- mode:"home",vr:false,passthrough:false,env:"room",cinema:false,multi:false,lockPlace:true,petOn:true,torch:false,torchScreen:false,focusMode:false,transDir:"en-ta",transText:"",transOut:"",idImg:null,idLabel:"",idColor:"",bdayName:"",bdayMsg:"Happy Birthday! Seetha-la irundhu vaazhthukkal!",bdayOn:false,medVoice:true,notes:[],musicQ:"",weatherQ:"",mapsQ:"",shopQ:"",noteDraft:"",
- windows:["home"],active:"home",offsets:{},sizes:{},
- open:["home"],scales:{},zmap:{home:1},zTop:1,
- ipd:0,bright:100,dwellMs:1500,lang:"ta",userName:"Sri",minimized:false,maximized:false,
+ mode:"home",vr:false,passthrough:false,env:"room",cinema:false,multi:false,bigScreen:false,lockPlace:true,petOn:true,torch:false,torchScreen:false,focusMode:false,transDir:"en-ta",transText:"",transOut:"",idImg:null,idLabel:"",idColor:"",bdayName:"",bdayMsg:"Happy Birthday! Seetha-la irundhu vaazhthukkal!",bdayOn:false,medVoice:true,notes:[],musicQ:"",weatherQ:"",mapsQ:"",shopQ:"",noteDraft:"",
+ browserTabs:[{url:"https://en.wikipedia.org/wiki/Virtual_reality",hist:["https://en.wikipedia.org/wiki/Virtual_reality"],hi:0}],browserTab:0,browserNonce:0,ytPage:0,
+ windows:["home"],active:"home",offsets:{},sizes:{},moved:{},
+ open:["home"],minWins:[],homeOn:false,maxWin:null,scales:{},zmap:{home:1},zTop:1,
+ googleQ:"",chromeQ:"",gmailTo:"",gmailSub:"",gmailBody:"",igQ:"",igEmbed:"",waNum:"",waChat:[],phoneNum:"",smsText:"",mapsLat:13.0827,mapsLon:80.2707,mapsLabel:"Chennai",ytSearchOn:false,
+ ipd:0,bright:100,dwellMs:1500,roomPreset:"living",recline:false,glass:88,maxWins:3,wristOn:false,lang:"ta",userName:"Sri",minimized:false,maximized:false,
  browserUrl:"https://en.wikipedia.org/wiki/Virtual_reality",ytId:"aqz-KE-bpKQ",
  heard:"",photoURL:null,filterIdx:0,scanning:false,waDraft:"",waHeard:"",ytQ:"",searchQ:"",chatDraft:"",gesture:"both",
  chat:[{who:"seetha",text:"Vanakkam pa, naan Seetha. Keela message box tap pannunga — floating keyboard varum, pinch panni type pannunga. Illana mic-la pesunga."}]
@@ -2338,6 +2706,45 @@ function setRadial(on){
   radialOn=!!on;
   $$(".radial").forEach(function(r){r.classList.toggle("show",radialOn);});
   if(radialOn)setHudMsg("MENU ✓ — PINCH PANNI APP SELECT PANNUNGA");
+}
+function wristHTML(){
+  /* video maari: palm up kaatuna wrist mela round buttons varum.
+     Apps pinch panna round app grid room-la float aagum. */
+  function wb(attrs,ic,color,label,extra){
+    return '<button type="button" '+attrs+(extra||"")+' aria-label="'+label+'">'+
+      '<span class="wristface">'+tile(ic,color)+'</span>'+label+'</button>';
+  }
+  return '<div class="wristmenu" aria-label="Palm menu — palm up kaatuna wrist buttons varum">'+
+    wb('data-act="home"',"grid","linear-gradient(140deg,#5b8cff,#9a6bff)","Apps")+
+    wb('data-kb-field="search"',"msg","linear-gradient(140deg,#1c2c46,#2f7bff)","Keyboard")+
+    wb('data-act="bigscreen"',"play","linear-gradient(140deg,#111827,#7c3aed)","Big Screen",' data-wrist="big"')+
+    wb('data-act="recline"',"sun","linear-gradient(140deg,#b45309,#fbbf24)","Recline",' data-wrist="recline"')+
+    wb('data-act="open" data-id="control"',"gear","linear-gradient(140deg,#475569,#94a3b8)","Options")+
+    wb('data-act="wristclose"',"power","linear-gradient(140deg,#7a3b12,#c2611a)","Close")+
+    '</div>';
+}
+var wristAuto=false,wristPalmAt=0;
+var ROOM_PRESETS={
+  living:{label:"Living Room",slots:[[-0.27,0,1],[0.02,-0.02,1.05],[0.29,0.03,0.92],[0,0.2,0.85]]},
+  kitchen:{label:"Kitchen",slots:[[-0.3,-0.16,0.82],[0,-0.2,0.9],[0.3,-0.14,0.82],[0,0.12,0.8]]},
+  bed:{label:"Bed / Recline",slots:[[0,-0.14,1.08],[-0.3,0.08,0.85],[0.3,0.08,0.85],[0,0.22,0.8]]}
+};
+function applyRoomPreset(name,announce){
+  if(!ROOM_PRESETS[name])name="living";
+  S.roomPreset=name;
+  if(name==="bed")S.recline=true;
+  if(appWindows().length<=1)S.bigScreen=true; /* big screen, room wall maari */
+  var er=eyes[0].root.getBoundingClientRect(),W=er.width||window.innerWidth,H=er.height||window.innerHeight;
+  var portrait=H>W,slots=ROOM_PRESETS[name].slots;
+  appWindows().forEach(function(id,i){
+    var sl=slots[Math.min(i,slots.length-1)];
+    S.offsets[id]=portrait?{x:0,y:Math.round((i-(appWindows().length-1)/2)*H*0.27)}
+      :{x:Math.round(sl[0]*W),y:Math.round(sl[1]*H)};
+    S.moved[id]=1;S.scales[id]=sl[2];
+  });
+  renderOS();
+  if(announce!==false)setHudMsg(ROOM_PRESETS[name].label.toUpperCase()+
+    " ✓ — SCREEN ROOM-LA ANCHOR AACHU · GRAB BAR-LA NAGATHALAM");
 }
 function buildEye(side){
   var eye=document.createElement("div");eye.className="eye "+side;
@@ -2378,13 +2785,19 @@ function buildEye(side){
        '</span><small data-petlabel>Mithu · Poonai · Cat</small></button>'+
      '<div class="torchscreen"><button type="button" data-act="torch">Flashlight OFF Pannu</button></div>'+
    "</div></div>"+
-   radialHTML()+
+   wristHTML()+radialHTML()+
    '<canvas class="handocc" aria-hidden="true"></canvas>'+
    '<div class="handhud"><div class="hh-status"><span class="hh-dot"></span><span class="hh-text">KAI TRACKING</span></div>'+
-   '<div class="hh-meter"><span></span></div>'+
-   '<button type="button" class="hh-retry" data-act="handretry" aria-label="Kai tracking marupadiyum try pannu">Kai Retry \u21bb</button></div>'+
-   '<svg class="handray" aria-hidden="true"><line class="rayline"/>'+
-   '<circle class="rayring" r="16"/></svg>';
+   '<div class="hh-meter"><span></span></div><div class="hh-guide"></div>'+
+   '<div class="hh-btns"><button type="button" class="hh-retry" data-act="handretry" aria-label="Kai tracking marupadiyum try pannu">Kai Retry \u21bb</button>'+
+   '<button type="button" class="hh-flip" data-act="camflip" aria-label="Camera flip pannu — mun camera / pin camera">Camera Flip \u21c4</button></div></div>'+
+   '<div class="gazedot" aria-hidden="true"></div>'+
+   '<svg class="handray" aria-hidden="true">'+
+   '<polyline class="skel"/><polyline class="skel"/><polyline class="skel"/>'+
+   '<polyline class="skel"/><polyline class="skel"/><polyline class="skel"/>'+
+   Array.apply(null,{length:21}).map(function(){return '<circle class="joint" r="4.5"/>';}).join("")+
+   '<line class="rayline"/>'+
+   '<circle class="rayring" r="16"/><circle class="rayring2" r="15" style="display:none"/></svg>';
   eyesBox.appendChild(eye);
   return {root:eye,video:eye.querySelector("video"),img:eye.querySelector("img.photo"),
     env:eye.querySelector(".env"),ray:eye.querySelector(".handray"),
@@ -2393,10 +2806,13 @@ function buildEye(side){
     occHand:document.createElement("canvas"),
     occMask:document.createElement("canvas"),
     occShadow:document.createElement("canvas"),
-    ring:eye.querySelector(".rayring"),
-    tabs:eye.querySelector(".tabs"),winarea:eye.querySelector(".winarea"),
+    ring:eye.querySelector(".rayring"),ring2:eye.querySelector(".rayring2"),
+    tabs:eye.querySelector(".tabs"),winarea:eye.querySelector(".winarea"),wrist:eye.querySelector(".wristmenu"),
     dock:eye.querySelector(".dock"),kb:eye.querySelector(".kbwrap"),handhud:eye.querySelector(".handhud"),
     handText:eye.querySelector(".hh-text"),handFill:eye.querySelector(".hh-meter span"),
+    handGuide:eye.querySelector(".hh-guide"),gazedot:eye.querySelector(".gazedot"),
+    skels:Array.prototype.slice.call(eye.querySelectorAll(".handray .skel")),
+    joints:Array.prototype.slice.call(eye.querySelectorAll(".handray .joint")),
     };
 }
 eyes.push(buildEye("left"));eyes.push(buildEye("right"));
@@ -2430,8 +2846,66 @@ function appBtn(id,label){
   return '<button class="app" type="button" data-act="open" data-id="'+id+'" aria-label="'+esc(w.t)+' open pannu">'+tile(w.ic,w.c)+esc(label||SHORT[id]||w.t)+"</button>";
 }
 var HOME_APPS=["whatsapp","youtube","instagram","google","chrome","maps","library","photos","cameraapp","music","settings","seetha"];
+/* Palm grid: round icons floating in the room, 12 per page, swipe pages.
+   Page 1 = daily apps (video maari), adutha pages = ella app-um. */
+var GRID_APPS=["whatsapp","youtube","instagram","google","chrome","maps","photos","music","seetha","drkichi","notes","settings",
+ "gmail","spotify","amazon","flipkart","playstore","cameraapp","phone","messages","browser","games","gallery","drawing",
+ "markets","weather","clock","cinema","environment","translate","identify","study","meditation","friends","tools","shopping",
+ "record","pet","muse","help","phonesettings","control"];
+var GRID_PAGE=0,GRID_DIR=1,GRID_PER=12;
+function gridPages(){return Math.ceil(GRID_APPS.length/GRID_PER);}
+function palmGridHTML(){
+  var pages=gridPages();
+  if(GRID_PAGE<0)GRID_PAGE=pages-1;
+  if(GRID_PAGE>=pages)GRID_PAGE=0;
+  var slice=GRID_APPS.slice(GRID_PAGE*GRID_PER,GRID_PAGE*GRID_PER+GRID_PER);
+  var dots="";
+  for(var i=0;i<pages;i++)
+    dots+='<button type="button" class="palmdot'+(i===GRID_PAGE?" act":"")+'" data-act="gridpage" data-id="'+i+
+      '" aria-label="Apps page '+(i+1)+'"><span></span></button>';
+  return '<div class="palmhead"><span class="seetha-mark" aria-hidden="true"></span>SEETHA v1'+
+    '<small>Vanakkam '+esc(S.userName||"Sri")+' · page '+(GRID_PAGE+1)+'/'+pages+'</small></div>'+
+    '<div class="palmgrid" data-palmgrid style="--pagedir:'+(GRID_DIR*26)+'px" aria-label="App grid — swipe panna adutha page">'+
+    slice.map(function(a){return appBtn(a,a==="seetha"?"Seetha AI":a==="control"?"Options":null);}).join("")+"</div>"+
+    '<div class="palmfoot">'+
+    '<button type="button" class="palmnav" data-act="gridpage" data-id="prev" aria-label="Munnaadi page">‹</button>'+
+    '<div class="palmdots">'+dots+"</div>"+
+    '<button type="button" class="palmnav" data-act="gridpage" data-id="next" aria-label="Adutha page">›</button></div>'+
+    '<div class="palmhint">Kaiya <b>left / right swipe</b> panna adutha page · app mela line vechu <b>pinch</b> panna window open aagum</div>';
+}
+function gridPageGo(dir){
+  var pages=gridPages();
+  if(dir==="next"){GRID_DIR=1;GRID_PAGE=(GRID_PAGE+1)%pages;}
+  else if(dir==="prev"){GRID_DIR=-1;GRID_PAGE=(GRID_PAGE+pages-1)%pages;}
+  else{var n=+dir;GRID_DIR=n>=GRID_PAGE?1:-1;GRID_PAGE=Math.max(0,Math.min(pages-1,n));}
+  renderOS();
+  setHudMsg("APPS PAGE "+(GRID_PAGE+1)+"/"+pages+" ✓ — SWIPE PANNA ADUTHA PAGE");
+}
+/* Browser tabs: video maari tab strip + address bar, ellaame window-kulla */
+function browserTab(){return S.browserTabs[S.browserTab]||S.browserTabs[0];}
+function browserTitle(url){
+  try{var h=new URL(url).hostname.replace(/^www\./,"");return h||url;}
+  catch(e){return url;}
+}
+function browserGo(url){
+  if(!/^https?:\/\//i.test(url))url="https://"+url;
+  var t=browserTab();
+  t.hist=t.hist.slice(0,t.hi+1);t.hist.push(url);t.hi=t.hist.length-1;t.url=url;
+  S.browserUrl=url;
+}
 function extBtn(key,label){
-  return '<button class="chipbtn" type="button" data-act="ext" data-id="'+key+'">'+esc(label)+"</button>";
+  return '<button class="chipbtn" type="button" data-act="ext" data-id="'+key+'">'+esc(label)+' ↗</button>';
+}
+function extRow(key,label){
+  return '<div class="extrow"><button class="bigbtn ghost" type="button" data-act="ext" data-id="'+key+'">'+
+    esc(label||"Real App Open Pannu")+' (VR vittu pogum)</button></div>';
+}
+function webFrame(url,title){
+  return '<iframe class="webframe" title="'+esc(title)+'" loading="lazy" '+
+    'referrerpolicy="no-referrer-when-downgrade" src="'+esc(url)+'"></iframe>';
+}
+function searchFrame(q){
+  return webFrame("https://www.bing.com/search?q="+encodeURIComponent(q),"Search results");
 }
 function launchPanel(id,url,btns){
   var w=WIN[id];
@@ -2439,7 +2913,7 @@ function launchPanel(id,url,btns){
     '<div class="lu">'+esc(url)+'</div><div class="row">'+btns+"</div></div>";
 }
 function bigExtBtn(key,label){
-  return '<button class="bigbtn" type="button" data-act="ext" data-id="'+key+'">'+esc(label)+"</button>";
+  return '<button class="bigbtn ghost" type="button" data-act="ext" data-id="'+key+'">'+esc(label)+' (VR vittu pogum)</button>';
 }
 function bodyHTML(id){
   if(id==="guide"){
@@ -2448,59 +2922,108 @@ function bodyHTML(id){
       '<div class="guidesteps">'+
       '<div class="guidestep"><span class="gnum">1</span><span>App select: stick line-a app mela veinga, app <b>perusaagi gold ring</b> varum. Apram <b>thumb + index pinch</b> pannunga = open</span></div>'+
       '<div class="guidestep"><span class="gnum">2</span><span>Pinch vena-na <b>air-click</b>: index finger-a button press pandra maari <b>bend panni vidunga</b>. Illana app-a <b>tap</b> pannunga, illa <b>paathute irunga</b> select aagum</span></div>'+
-      '<div class="guidestep"><span class="gnum">3</span><span><b>Chat / Search / WhatsApp</b> box tap panna keela <b>floating keyboard</b> varum. Line-a letter mela vechu pinch / air-click panna type aagum. Keyboard mela bar-a pinch pidichu <b>nagathalam</b></span></div>'+
+      '<div class="guidestep"><span class="gnum">3</span><span><b>Chat / Search / WhatsApp / address</b> tap panna window-ku keela <b>tilted floating keyboard</b> varum. <b>Rendu kaiyum</b> letter mela vechu pinch panna type aagum, mela <b>suggestions</b> varum. Keyboard mela bar-a pinch pidichu <b>nagathalam</b></span></div>'+
       '<div class="guidestep"><span class="gnum">4</span><span><b>Zoom:</b> rendu viral (✌) virichu / surukkunga, illa rendu kai pinch panni thallunga. <b>Swipe:</b> kaiya left/right veesuna next app/video, up/down veesuna scroll</span></div>'+
-      '<div class="guidestep"><span class="gnum">5</span><span>Floating dock-la <b>Pinnaadi / Apps / YouTube / Physio / Kai / Options / Veliya</b> eppovum irukkum. Options-la room, Lock Place, keyboard, voice, settings ellame</span></div>'+
+      '<div class="guidestep"><span class="gnum">5</span><span>App open panna <b>floating window</b> varum, phone app-kulla pogadhu. Innoru app tap panna <b>pakkathula innoru window</b> — multitasking. Dock-la open window ellam irukkum, tap panna switch, marupadiyum tap panna minimize. Window mela <b>− + ⛶ ✕</b> = zoom / perusu / close</span></div>'+
       '<div class="guidestep"><span class="gnum">6</span><span><b>Kai screen munnadi:</b> kaiya grid / dock munnadi vecha unga <b>real kai screen-ku munnaadi</b> theriyum, screen kai pinnadi pogum, soft shadow-um varum. Phone-la depth sensor illa pa, kai outline <b>approximate</b> dhaan — kaiya 30–50 cm, nalla light-la veinga</span></div>'+
-      '<div class="guidestep"><span class="gnum">7</span><span><b>Lock Place:</b> head thiruppuna grid room-la adhe place-la nikkum. Phone VR box-la room depth tracking illa pa, idhu <b>approximate</b> dhaan — Settings-la OFF pannalam</span></div>'+
+      '<div class="guidestep"><span class="gnum">7</span><span><b>Palm menu:</b> palm up kaatuna wrist mela <b>round buttons</b> varum. <b>Apps</b> pinch panna round app grid room-la float aagum, <b>swipe</b> panna adutha page. <b>Big Screen</b> window-a perusa aakkum, <b>Kitchen / Living / Bed</b> preset room-la anchor pannum, <b>Cinema</b> recline periya screen. Kai kitta direct pinch, dhooram dashed ray, kai white outline-oda screen munnaadi</span></div>'+
+      '<div class="guidestep"><span class="gnum">8</span><span><b>Lock Place:</b> head thiruppuna grid room-la adhe place-la nikkum. Phone VR box-la room depth tracking illa pa, idhu <b>approximate</b> dhaan — Settings-la OFF pannalam</span></div>'+
       '</div><button class="bigbtn" type="button" data-act="guide-ok">Got It — Apps Kaatu</button></div>';
   }
   if(id==="home"){
-    return '<div class="homebrand"><span class="seetha-mark" aria-hidden="true"></span>'+
-      '<span class="hb-name">SEETHA <b>v1</b></span><span class="hb-spatial">Spatial Home</span></div>'+
-      '<div class="homehello2">Vanakkam '+esc(S.userName||"Sri")+'</div>'+
-      '<div class="homesub2">Innaiku enna pannalam pa?</div>'+
-      '<div class="libgrid homegrid">'+HOME_APPS.map(function(a){
-        return appBtn(a,a==="library"?"All Apps":a==="seetha"?"Seetha AI":null);}).join("")+"</div>"+
+    return palmGridHTML()+
       '<button class="searchpill homesearch" type="button" data-kb-field="search" aria-label="Search illa chat type pannunga">'+IC.search+
       '<span class="sp-text">'+(S.searchQ?esc(S.searchQ):"Search / chat…")+'</span>'+
       '<span class="sp-tag">KEYBOARD</span></button>';
   }
   if(id==="library"){
-    return '<p class="libnote">Floating grid-la app <b>tap / pinch / air-click</b> pannunga — open aagum pa. Grid nagatha keela <b>gold bar</b>-a pinch pidichu nagathunga.</p>'+
-      LIB_CATS.map(function(cat){
-        return '<div class="libcat">'+cat[0]+'</div><div class="libgrid">'+
-          cat[1].map(function(a){return appBtn(a);}).join("")+"</div>";
-      }).join("");
+    return palmGridHTML();
   }
   if(id==="browser"){
-    return '<div class="urlbar"><input class="kbfield" data-url data-kb-field="browser" type="text" readonly value="'+esc(S.browserUrl)+'" aria-label="Website address — tap panna floating keyboard varum" placeholder="website address…">'+
-      '<button class="chipbtn sel" type="button" data-act="go">Go</button>'+
-      '<button class="chipbtn" type="button" data-act="exturl">Veliya Open</button></div>'+
-      '<div class="row">'+
+    var bt=browserTab();S.browserUrl=bt.url;
+    var tabs=S.browserTabs.map(function(t,i){
+      return '<div class="btab'+(i===S.browserTab?" act":"")+'" role="button" tabindex="0" data-act="browsertab" data-id="'+i+
+        '" aria-label="Tab '+(i+1)+': '+esc(browserTitle(t.url))+'"><span class="bt-t">'+esc(browserTitle(t.url))+'</span>'+
+        (S.browserTabs.length>1?'<button type="button" class="bt-x" data-act="browsertab" data-id="close:'+i+'" aria-label="Tab close pannu">✕</button>':"")+"</div>";
+    }).join("");
+    var frameUrl=bt.url+(S.browserNonce?(bt.url.indexOf("?")>-1?"&":"?")+"seetha="+S.browserNonce:"");
+    return '<div class="browsertabs">'+tabs+
+      '<button type="button" class="btabnew" data-act="browsertab" data-id="new" aria-label="Pudhu tab">+</button></div>'+
+      '<div class="addrbar">'+
+      '<button type="button" class="addrbtn" data-act="browsertab" data-id="back" '+(bt.hi>0?"":"disabled")+' aria-label="Pinnaadi page">‹</button>'+
+      '<button type="button" class="addrbtn" data-act="browsertab" data-id="fwd" '+(bt.hi<bt.hist.length-1?"":"disabled")+' aria-label="Munnaadi page">›</button>'+
+      '<button type="button" class="addrbtn" data-act="browsertab" data-id="reload" aria-label="Reload">⟳</button>'+
+      '<input class="kbfield" data-url data-kb-field="browser" type="text" readonly value="'+esc(bt.url)+'" aria-label="Website address — tap panna floating keyboard varum" placeholder="website address…">'+
+      '<button class="chipbtn sel" type="button" data-act="go">Go</button></div>'+
+      webFrame(frameUrl,"Browser — Seetha window-kulla")+
+      '<div class="row" style="margin-top:10px">'+
       '<button class="chipbtn" type="button" data-act="site" data-id="https://en.wikipedia.org/wiki/Virtual_reality">Wikipedia</button>'+
       '<button class="chipbtn" type="button" data-act="site" data-id="https://www.openstreetmap.org/">Map</button>'+
-      '<button class="chipbtn" type="button" data-act="ext" data-id="google">Google</button></div>'+
-      '<p class="note">Address box tap pannunga — keela <b>floating keyboard</b> varum. Pinch panni type panni <b>Go</b> kudunga.</p>';
+      '<button class="chipbtn" type="button" data-act="open" data-id="google">Google Search</button>'+
+      '<button class="chipbtn'+(S.bigScreen?" sel":"")+'" type="button" data-act="bigscreen">'+(S.bigScreen?"Big Screen OFF":"Big Screen")+'</button></div>'+
+      '<p class="note">Tab <b>+</b> panna pudhu tab varum, address tap panna <b>floating keyboard</b> keela varum — rendu kaiyum vechu type pannunga. Website <b>indha window-kulla</b> dhaan, VR vittu pogadhu. Sila site frame block pannum — appo keela button-la mattum veliya pogalam.</p>'+
+      '<div class="extrow"><button class="bigbtn ghost" type="button" data-act="exturl">Indha Website Veliya Open Pannu (VR vittu pogum)</button></div>';
+  }
+  if(id==="google"||id==="chrome"){
+    var isG=id==="google",q=isG?S.googleQ:S.chromeQ,fld=isG?"google":"chrome";
+    return '<div class="urlbar"><input class="kbfield" data-'+fld+'q data-kb-field="'+fld+'" type="text" readonly value="'+esc(q)+'" placeholder="Search tap panni type pannunga — keyboard varum…" aria-label="Search — tap panna floating keyboard varum">'+
+      '<button class="chipbtn sel" type="button" data-act="websearch" data-id="'+id+'">Search</button></div>'+
+      (q.trim()?searchFrame(q.trim()):
+        '<div class="launch">'+tile(isG?"google":"chrome","#ffffff")+'<div class="lt">'+(isG?"Google":"Chrome")+' Search</div>'+
+        '<div class="lu">Search word type pannunga pa — results indha window-kulla varum</div></div>')+
+      '<div class="row" style="margin-top:10px;justify-content:center">'+
+      ["Tamil news","Weather today","IPL score","Tamil songs"].map(function(c){
+        return '<button class="chipbtn" type="button" data-act="websearchq" data-id="'+id+":"+esc(c)+'">'+esc(c)+"</button>";}).join("")+"</div>"+
+      '<p class="note" style="text-align:center">Results <b>Seetha window-kulla</b> dhaan pa. Google frame block pandradhala results panel use pandren.</p>'+
+      extRow(id,isG?"Real Google App Open Pannu":"Real Chrome App Open Pannu");
+  }
+  if(id==="gmail"){
+    return '<p class="note" style="margin-top:0;text-align:center">Mail inga <b>window-kulla compose</b> pannunga pa. Inbox Gmail frame block pannum, adhanala anuppa mattum keela button.</p>'+
+      '<div class="urlbar"><input class="kbfield" data-gmailto data-kb-field="gmailto" type="text" readonly value="'+esc(S.gmailTo)+'" placeholder="Yaarku — email tap panni type pannunga…" aria-label="Gmail to — tap panna floating keyboard varum"></div>'+
+      '<div class="urlbar"><input class="kbfield" data-gmailsub data-kb-field="gmailsub" type="text" readonly value="'+esc(S.gmailSub)+'" placeholder="Subject tap panni type pannunga…" aria-label="Gmail subject — tap panna floating keyboard varum"></div>'+
+      '<div class="urlbar"><input class="kbfield" data-gmailbody data-kb-field="gmailbody" type="text" readonly value="'+esc(S.gmailBody)+'" placeholder="Message tap panni type pannunga…" aria-label="Gmail message — tap panna floating keyboard varum"></div>'+
+      '<button class="bigbtn" type="button" data-act="gmailsend">Gmail-la Anuppu (VR vittu pogum)</button>'+
+      extRow("gmail","Real Gmail App Open Pannu");
+  }
+  if(id==="phone"||id==="messages"){
+    var isP=id==="phone";
+    return '<p class="note" style="margin-top:0;text-align:center">'+(isP?"Number inga type pannunga pa, call panna mattum keela button.":"Message inga type pannunga pa, anuppa mattum keela button.")+'</p>'+
+      '<div class="urlbar"><input class="kbfield" data-phonenum data-kb-field="phonenum" type="text" readonly value="'+esc(S.phoneNum)+'" placeholder="Phone number tap panni type pannunga…" aria-label="Phone number — tap panna floating keyboard varum"></div>'+
+      (isP?"":'<div class="urlbar"><input class="kbfield" data-smstext data-kb-field="smstext" type="text" readonly value="'+esc(S.smsText)+'" placeholder="Message tap panni type pannunga…" aria-label="SMS message — tap panna floating keyboard varum"></div>')+
+      '<button class="bigbtn" type="button" data-act="'+(isP?"callgo":"smsgo")+'">'+(isP?"Call Pannu":"SMS Anuppu")+' (VR vittu pogum)</button>';
   }
   if(id==="youtube"){
-    var chips=[["Tamil Songs","tamil songs"],["Comedy","tamil comedy"],["News","tamil news live"],["Music","music"],["360 VR","360 vr video"]];
+    var ytPages=[
+      [["Tamil Songs","tamil songs","linear-gradient(140deg,#db2777,#f59e0b)"],["Tamil Comedy","tamil comedy","linear-gradient(140deg,#f59e0b,#ef4444)"],["Tamil News","tamil news live","linear-gradient(140deg,#2563eb,#06b6d4)"],["Music","music","linear-gradient(140deg,#7c3aed,#db2777)"]],
+      [["Tamil Movies","tamil full movie","linear-gradient(140deg,#111827,#7c3aed)"],["360 VR","360 vr video","linear-gradient(140deg,#0ea5c6,#3df2ff)"],["Gaming","tamil gaming","linear-gradient(140deg,#065f46,#34d399)"],["Study","tamil study tips","linear-gradient(140deg,#b45309,#fbbf24)"]],
+      [["Physio Exercise","physiotherapy exercise tamil","linear-gradient(140deg,#0f766e,#2dd4bf)"],["Meditation","tamil meditation","linear-gradient(140deg,#0f766e,#7fe7d2)"],["Tech Tamil","tech tamil","linear-gradient(140deg,#334155,#94a3b8)"],["Cooking","tamil cooking","linear-gradient(140deg,#c2611a,#f5a623)"]]
+    ];
+    if(S.ytPage<0)S.ytPage=ytPages.length-1;
+    if(S.ytPage>=ytPages.length)S.ytPage=0;
+    var ytDots=ytPages.map(function(_,i){
+      return '<button type="button" class="palmdot'+(i===S.ytPage?" act":"")+'" data-act="ytpage" data-id="'+i+'" aria-label="YouTube grid page '+(i+1)+'"><span></span></button>';
+    }).join("");
     return '<iframe class="ytframe" title="YouTube video" allowfullscreen '+
       'allow="accelerometer; autoplay; encrypted-media; picture-in-picture" '+
       'src="https://www.youtube.com/embed/'+esc(S.ytId)+'?rel=0&playsinline=1&enablejsapi=1'+(S.ytAuto?"&autoplay=1":"")+'"></iframe>'+
       '<div class="row" style="justify-content:center;margin-top:12px">'+
       '<button class="chipbtn sel" type="button" data-act="ytplay">▶ Play</button>'+
-      '<button class="chipbtn" type="button" data-act="ytpause">⏸ Pause</button></div>'+
+      '<button class="chipbtn" type="button" data-act="ytpause">⏸ Pause</button>'+
+      '<button class="chipbtn'+(S.cinema?" sel":"")+'" type="button" data-act="cinema">'+(S.cinema?"Cinema OFF":"Cinema — Periya Screen")+'</button></div>'+
       '<div class="urlbar" style="margin-top:12px"><input class="kbfield" data-ytq data-kb-field="youtube" type="text" readonly value="'+esc(S.ytQ)+'" aria-label="YouTube search — tap panna floating keyboard varum" placeholder="Search tap pannunga — keyboard varum…">'+
       '<button class="chipbtn sel" type="button" data-act="ytgo">Play / Search</button></div>'+
-      '<div class="row">'+chips.map(function(c){
-        return '<button class="chipbtn" type="button" data-act="ytsearch" data-id="'+esc(c[1])+'">'+esc(c[0])+"</button>";
+      '<div class="ytgrid" data-ytgrid aria-label="YouTube grid — swipe panna adutha page">'+
+      ytPages[S.ytPage].map(function(c){
+        return '<button type="button" class="ytcard" data-act="ytsearch" data-id="'+esc(c[1])+'" aria-label="'+esc(c[0])+' videos paarunga">'+
+          '<span class="ytthumb" style="background:'+c[2]+'">▶</span><span>'+esc(c[0])+"</span></button>";
       }).join("")+"</div>"+
-      '<div class="row" style="justify-content:center;margin-top:10px">'+
-      '<button class="chipbtn'+(S.cinema?" sel":"")+'" type="button" data-act="cinema">'+(S.cinema?"Cinema OFF Pannu":"Cinema Mode — Periya Screen")+'</button>'+
-      '<button class="chipbtn" type="button" data-act="multi">Multi-Window</button></div>'+
-      '<button class="bigbtn" type="button" data-act="ext" data-id="youtube">YouTube App Open Pannu</button>'+
-      '<p class="note" style="text-align:center">Mela <b>▶ Play</b> tap panna video <b>inga-ve play aagum</b> pa. Search box tap panna <b>floating keyboard</b> varum — pinch panni type pannunga. Kaiya <b>left swipe</b> panna 10 sec munnadi, <b>right swipe</b> panna 10 sec pinnaadi pogum.</p>';
+      '<div class="palmfoot"><button type="button" class="palmnav" data-act="ytpage" data-id="prev" aria-label="Munnaadi YouTube page">‹</button>'+
+      '<div class="palmdots">'+ytDots+'</div>'+
+      '<button type="button" class="palmnav" data-act="ytpage" data-id="next" aria-label="Adutha YouTube page">›</button></div>'+
+      (S.ytSearchOn&&S.ytQ.trim()?'<h3 style="margin:14px 0 6px;font-size:18px">“'+esc(S.ytQ.trim())+'” results — window-kulla</h3>'+
+        webFrame("https://www.bing.com/videos/search?q="+encodeURIComponent(S.ytQ.trim()),"YouTube search results"):"")+
+      extRow("youtube","Real YouTube App Open Pannu")+
+      '<p class="note" style="text-align:center">Grid-a <b>swipe</b> panna adutha page varum pa, card pinch panna results <b>window-kulla</b>. Search box tap panna <b>floating keyboard</b> — rendu kaiyum type pannalam. <b>Cinema</b>la paduthu paakka screen perusa saayum, swipe = 10 sec munnadi/pinnaadi.</p>';
   }
   if(id==="drkichi")return phyHTML();
   if(id==="drawing"){
@@ -2603,6 +3126,23 @@ function bodyHTML(id){
         '<button class="chipbtn" type="button" data-act="multi">Multi-Window</button>'+
         '<button class="chipbtn" type="button" data-act="open" data-id="environment">Environment</button>'+
         '<button class="chipbtn" type="button" data-act="open" data-id="settings">Settings</button></div>'+
+      '<div class="setrow"><span class="lab">Big Screen<small>Window room wall maari perusa aagum — Kitchen / Living / Bed ella edathulayum</small></span>'+
+        '<button class="chipbtn'+(S.bigScreen?" on":"")+'" type="button" data-act="bigscreen">'+(S.bigScreen?"ON":"KAATU")+"</button></div>"+
+      '<div class="setrow"><span class="lab">Room Preset<small>Screen room-la anchor aagum — Kitchen / Living / Bed. Window-a pinch pidichu room to room nagathalam</small></span><span class="row">'+
+        [["kitchen","Kitchen"],["living","Living"],["bed","Bed"]].map(function(r){
+          return '<button class="chipbtn'+(S.roomPreset===r[0]?" sel":"")+'" type="button" data-act="roompreset" data-id="'+r[0]+'">'+r[1]+"</button>";
+        }).join("")+"</span></div>"+
+      '<div class="setrow"><span class="lab">Recline Tilt<small>Paduthu paakka screen mela saayum</small></span>'+
+        '<button class="chipbtn'+(S.recline?" on":"")+'" type="button" data-act="recline">'+(S.recline?"ON":"OFF")+"</button></div>"+
+      '<div class="setrow"><span class="lab">Glass (Translucency)<small>Window evlo transparent — room theriyum</small></span>'+
+        '<input type="range" min="45" max="98" step="2" value="'+S.glass+'" data-set="glass" aria-label="Glass translucency">'+
+        '<span class="val" data-val="glass">'+S.glass+"%</span></div>"+
+      '<div class="setrow"><span class="lab">Max Windows<small>Clutter venaam — oru nerathula evlo screen</small></span><span class="row">'+
+        [2,3,4].map(function(n){
+          return '<button class="chipbtn'+(S.maxWins===n?" sel":"")+'" type="button" data-act="maxwins" data-id="'+n+'">'+n+"</button>";
+        }).join("")+"</span></div>"+
+      '<div class="setrow"><span class="lab">Wrist Menu<small>Palm up kaatuna kai mela micro buttons varum</small></span>'+
+        '<button class="chipbtn'+(S.wristOn?" on":"")+'" type="button" data-act="wrist">'+(S.wristOn?"ON":"KAATU")+"</button></div>"+
       '<div class="setrow"><span class="lab">Brightness</span>'+
         '<input type="range" min="50" max="130" step="5" value="'+S.bright+'" data-set="bright" aria-label="Brightness">'+
         '<span class="val" data-val="bright">'+S.bright+"%</span></div>"+
@@ -2614,50 +3154,59 @@ function bodyHTML(id){
         '<button class="chipbtn" type="button" data-act="exit">Veliya (Exit)</button></div>';
   }
   if(id==="whatsapp"){
-    return bigExtBtn("whatsapp","WhatsApp App Open Pannu")+
-      '<button class="bigbtn ghost" type="button" data-act="ext" data-id="waweb">WhatsApp Web</button>'+
-      '<h3 style="margin:18px 0 6px;font-size:19px">Message Type Panni Anuppu</h3>'+
-      '<p class="note" style="margin-top:0">Message box tap pannunga — keela <b>floating keyboard</b> varum. Pinch panni type pannunga, illana keyboard-la <b>Mic</b> vechu pesunga. Apram <b>Anuppu</b>.</p>'+
+    return '<div class="chatpanel">'+
+      '<div class="bubble seetha">Vanakkam pa! Message inga type pannunga — <b>window-kulla</b> dhaan irukkum. Anuppa ready aana keela button tap pannunga.</div>'+
+      S.waChat.map(function(m){return '<div class="bubble me">'+esc(m)+'<br><span class="readyflag">ANUPPA READY ✓</span></div>';}).join("")+
+      "</div>"+
+      '<div class="urlbar"><input class="kbfield" data-wanum data-kb-field="wanum" type="text" readonly value="'+esc(S.waNum)+'" placeholder="Friend number (optional) tap panni type pannunga…" aria-label="WhatsApp number — tap panna floating keyboard varum"></div>'+
       '<div class="urlbar"><input class="kbfield" data-wadraft data-kb-field="whatsapp" type="text" readonly value="'+esc(S.waDraft)+'" placeholder="message tap pannunga — keyboard varum…" aria-label="WhatsApp message — tap panna floating keyboard varum">'+
       '<button class="chipbtn" type="button" data-act="wamic">Mic Pesu</button>'+
-      '<button class="chipbtn sel" type="button" data-act="wasend">WhatsApp-la Anuppu</button></div>'+
-      '<div class="heard">'+esc(S.waHeard)+"</div>";
+      '<button class="chipbtn sel" type="button" data-act="waadd">Ready Vei</button></div>'+
+      '<div class="heard">'+esc(S.waHeard)+"</div>"+
+      '<button class="bigbtn" type="button" data-act="wasend">WhatsApp-la Anuppu (VR vittu pogum)</button>'+
+      extRow("whatsapp","Real WhatsApp App Open Pannu")+
+      '<div class="extrow"><button class="bigbtn ghost" type="button" data-act="ext" data-id="waweb">WhatsApp Web Open Pannu (VR vittu pogum)</button></div>';
   }
   if(id==="instagram"){
-    return '<p class="note" style="margin-top:0;text-align:center">Reels, chat ellam browser-la paakkalam.</p>'+
-      bigExtBtn("instagram","Instagram App Open Pannu");
+    return '<p class="note" style="margin-top:0;text-align:center">Instagram feed frame block pannum pa, adhanala inga <b>panel</b>: username / post link type pannunga, caption ready veinga. Feed paakka keela button mattum.</p>'+
+      '<div class="urlbar"><input class="kbfield" data-igq data-kb-field="instagram" type="text" readonly value="'+esc(S.igQ)+'" placeholder="Username illa post link tap panni type pannunga…" aria-label="Instagram search — tap panna floating keyboard varum">'+
+      '<button class="chipbtn sel" type="button" data-act="iggo">Paaru</button></div>'+
+      (S.igEmbed?webFrame(S.igEmbed,"Instagram post — window-kulla"):"")+
+      extRow("instagram","Real Instagram App Open Pannu");
   }
   if(id==="muse"){
-    return bigExtBtn("muse","Muse Open Pannu")+
-      '<button class="bigbtn ghost" type="button" data-act="open" data-id="seetha">Seetha Voice</button>';
+    return '<p class="note" style="margin-top:0;text-align:center">Seetha chat <b>window-kulla</b> pakkathula open aagum pa. Muse website venum-na keela button mattum.</p>'+
+      '<button class="bigbtn" type="button" data-act="open" data-id="seetha">Seetha Chat Window Open Pannu</button>'+
+      extRow("muse","Muse Website Open Pannu");
   }
   if(id==="markets"){
     var rows=[["NIFTY 50","India index"],["SENSEX","BSE index"],["Gold","Commodity"],["USD / INR","Currency"]];
     return rows.map(function(r){
         return '<div class="mktrow"><span class="mn">'+r[0]+"<small>"+r[1]+'</small></span>'+
-          '<button class="chipbtn" type="button" data-act="ext" data-id="finance">Live Paaru</button></div>';
+          '<button class="chipbtn" type="button" data-act="ext" data-id="finance">Live Paaru ↗</button></div>';
       }).join("")+
-      '<p class="note" style="text-align:center">Live price-ku <b>Google Finance</b> open aagum pa — inga fake number kaatala.</p>'+
-      '<button class="bigbtn ghost" type="button" data-act="ext" data-id="finance">Google Finance Open Pannu</button>';
+      '<p class="note" style="text-align:center">Live price-ku keela button-la <b>Google Finance</b> pogalam pa — inga fake number kaatala, window inga-ve irukkum.</p>'+
+      extRow("finance","Google Finance Veliya Paaru");
   }
   if(id==="weather"){
     return '<div class="wxbig js-clock">--:--</div>'+
       '<p class="wxsub"><span class="js-date"></span><br>Battery <b class="js-batt">--%</b></p>'+
       '<div class="urlbar" style="margin-top:14px"><input class="kbfield" data-weatherq data-kb-field="weather" type="text" readonly value="'+esc(S.weatherQ)+'" placeholder="Oor peru tap panni type pannunga…" aria-label="Weather city — tap panna floating keyboard varum">'+
       '<button class="chipbtn sel" type="button" data-act="weathergo">Weather Paaru</button></div>'+
-      '<button class="bigbtn" type="button" data-act="ext" data-id="weather">Innaiku Weather Paaru</button>'+
-      '<p class="note" style="text-align:center">Weather live-a paakka Google open aagum pa. Oor peru type panna andha oor weather varum.</p>';
+      (S.weatherQ.trim()?searchFrame("weather "+S.weatherQ.trim()):"")+
+      '<p class="note" style="text-align:center">Weather results <b>indha window-kulla</b> varum pa. Oor peru type panni <b>Weather Paaru</b> kudunga.</p>'+
+      extRow("weather","Google Weather Veliya Paaru");
   }
   if(id==="music"){
     var moods=[["Tamil Songs","tamil songs"],["Melody","tamil melody songs"],["Kuthu","tamil kuthu songs"],["Devotional","tamil devotional songs"]];
-    return '<p class="note" style="margin-top:0;text-align:center">Paattu search pannunga, illana Spotify open pannunga pa.</p>'+
+    return '<p class="note" style="margin-top:0;text-align:center">Paattu search panna <b>YouTube window pakkathula</b> open aagum, music window-um irukkum — multitasking pa.</p>'+
       '<div class="urlbar"><input class="kbfield" data-musicq data-kb-field="music" type="text" readonly value="'+esc(S.musicQ)+'" placeholder="Paattu peru tap panni type pannunga…" aria-label="Music search — tap panna floating keyboard varum">'+
       '<button class="chipbtn sel" type="button" data-act="musicgo">Search</button></div>'+
       '<div class="musicgrid">'+moods.map(function(m){
         return '<button class="chipbtn" type="button" data-act="ytsearch" data-id="'+esc(m[1])+'">'+esc(m[0])+"</button>";
       }).join("")+"</div>"+
-      '<button class="bigbtn" type="button" data-act="ext" data-id="spotify">Spotify Open Pannu</button>'+
-      '<button class="bigbtn ghost" type="button" data-act="open" data-id="youtube">YouTube-la Paattu</button>';
+      '<button class="bigbtn" type="button" data-act="open" data-id="youtube">YouTube Window-la Paattu</button>'+
+      extRow("spotify","Real Spotify App Open Pannu");
   }
   if(id==="photos"){
     return '<p class="note" style="margin-top:0;text-align:center">Unga photos 3D window-la float aagum pa.</p>'+
@@ -2666,7 +3215,7 @@ function bodyHTML(id){
         '<div class="lt">Photos</div><div class="lu">Room photo edutha inga theriyum</div></div>')+
       '<div class="photogrid">'+
       '<label class="bigbtn" for="nativeInput" role="button" tabindex="0" style="margin-top:0">Photo Edu</label>'+
-      '<button class="bigbtn ghost" type="button" data-act="ext" data-id="photos" style="margin-top:0">Google Photos</button></div>'+
+      '<button class="bigbtn ghost" type="button" data-act="ext" data-id="photos" style="margin-top:0">Google Photos (VR vittu pogum)</button></div>'+
       '<button class="bigbtn ghost" type="button" data-act="passthrough">Live Room (Passthrough)</button>';
   }
   if(id==="notes"){
@@ -2689,11 +3238,12 @@ function bodyHTML(id){
       '<button class="bigbtn ghost" type="button" data-act="passthrough">'+(S.passthrough?"Passthrough OFF":"Passthrough — Real Room")+'</button>';
   }
   if(id==="maps"){
-    return '<p class="note" style="margin-top:0;text-align:center">Place peru type panni Maps-la paarunga pa.</p>'+
+    var d=0.09,bbox=(S.mapsLon-d)+","+(S.mapsLat-d*0.7)+","+(S.mapsLon+d)+","+(S.mapsLat+d*0.7);
+    return '<p class="note" style="margin-top:0;text-align:center">Map <b>indha window-kulla</b> dhaan pa — ippo <b>'+esc(S.mapsLabel)+'</b>. Place peru type panna map anga pogum.</p>'+
       '<div class="urlbar"><input class="kbfield" data-mapsq data-kb-field="maps" type="text" readonly value="'+esc(S.mapsQ||"")+'" placeholder="Place tap panni type pannunga…" aria-label="Maps search — tap panna floating keyboard varum">'+
       '<button class="chipbtn sel" type="button" data-act="mapsgo">Maps Paaru</button></div>'+
-      bigExtBtn("maps","Google Maps App Open Pannu")+
-      '<button class="bigbtn ghost" type="button" data-act="site" data-id="https://www.openstreetmap.org/">OpenStreetMap</button>';
+      webFrame("https://www.openstreetmap.org/export/embed.html?bbox="+encodeURIComponent(bbox)+"&layer=mapnik&marker="+S.mapsLat+","+S.mapsLon,"Map — window-kulla")+
+      extRow("maps","Real Google Maps App Open Pannu");
   }
   if(id==="clock"){
     return '<div class="bigclock js-clock">--:--</div>'+
@@ -2703,7 +3253,7 @@ function bodyHTML(id){
     return '<div class="guidewin"><h2><span class="seetha-mark" aria-hidden="true"></span> Simple dhaan pa</h2>'+
       '<div class="guidesteps">'+
       '<div class="guidestep"><span class="gnum">1</span><span>App select: stick line-a app mela veinga (gold ring varum), <b>pinch</b> illa <b>air-click</b> (index bend) pannunga = open. Tap / paathu select-um aagum</span></div>'+
-      '<div class="guidestep"><span class="gnum">2</span><span><b>Chat / Search / WhatsApp</b> box tap panna <b>floating keyboard</b> keela varum. Letter mela line vechu pinch panni type pannunga. Tamil/English, Mic, Space, Send ellame irukku</span></div>'+
+      '<div class="guidestep"><span class="gnum">2</span><span>App = <b>floating window</b> Seetha-kulla dhaan, direct phone app illa. Rendu moonu app onna pakkathula pakkathula use pannalam, dock-la switch pannalam. <b>Chat / Search / WhatsApp</b> box tap panna <b>floating keyboard</b> varum</span></div>'+
       '<div class="guidestep"><span class="gnum">3</span><span>Keyboard-a <b>move</b> panna mela gold bar-a pinch pidichu nagathunga, vitta angaye nikkkum. <b>Zoom:</b> rendu viral viringa. <b>Swipe:</b> left/right = next app/video, up/down = scroll</span></div>'+
       '<div class="guidestep"><span class="gnum">4</span><span>Floating dock: <b>Pinnaadi · Apps · YouTube · Physio · Kai · Veliya</b>. YouTube inga-ve play aagum</span></div>'+
       '<div class="guidestep"><span class="gnum">5</span><span><b>Kai screen munnadi:</b> kaiya grid / dock munnadi vecha unga <b>real kai screen-ku munnaadi</b> theriyum, screen kai pinnadi pogum, soft shadow-um varum. Phone-la depth sensor illa, kai outline <b>approximate</b> dhaan — 30–50 cm, nalla light-la veinga</span></div>'+
@@ -2717,7 +3267,7 @@ function bodyHTML(id){
     return '<div class="row" style="justify-content:center">'+
       '<button class="chipbtn sel" type="button" data-act="transdir">'+(enTa?"English → தமிழ்":"தமிழ் → English")+'</button>'+
       '<button class="chipbtn" type="button" data-act="transspeak">Pesu</button>'+
-      '<button class="chipbtn" type="button" data-act="transgoogle">Google Translate</button></div>'+
+      '<button class="chipbtn" type="button" data-act="transgoogle">Google Translate ↗</button></div>'+
       '<div class="urlbar" style="margin-top:12px"><input class="kbfield" data-transq data-kb-field="translate" type="text" readonly value="'+esc(S.transText)+'" placeholder="Tap panni type / mic pesunga…" aria-label="Translate text — tap panna floating keyboard varum">'+
       '<button class="chipbtn sel" type="button" data-act="transgo">Translate</button></div>'+
       '<div class="transout'+(S.transOut?"":" empty")+'">'+esc(S.transOut||"Translation inga varum pa. Try: hello, thank you, water, வணக்கம், நன்றி")+"</div>"+
@@ -2782,10 +3332,10 @@ function bodyHTML(id){
       '<div class="urlbar"><input class="kbfield" data-bdayname data-kb-field="birthday" type="text" readonly value="'+esc(S.bdayName)+'" placeholder="Friend peru tap panni type pannunga…" aria-label="Birthday name — tap panna floating keyboard varum">'+
       '<button class="chipbtn sel" type="button" data-act="bdaytoggle">Birthday '+(S.bdayOn?"OFF":"ON")+'</button></div>'+
       '<div class="urlbar"><input class="kbfield" data-bdaymsg data-kb-field="bdaymsg" type="text" readonly value="'+esc(S.bdayMsg)+'" placeholder="Vaazhthu message type pannunga…" aria-label="Birthday message — tap panna floating keyboard varum">'+
-      '<button class="chipbtn sel" type="button" data-act="bdaywa">WhatsApp Wish</button></div>'+
+      '<button class="chipbtn sel" type="button" data-act="bdaywa">WhatsApp Wish ↗</button></div>'+
       '<div class="musicgrid">'+
       '<button class="chipbtn" type="button" data-act="open" data-id="whatsapp">WhatsApp</button>'+
-      '<button class="chipbtn" type="button" data-act="ext" data-id="instagram">Instagram</button>'+
+      '<button class="chipbtn" type="button" data-act="open" data-id="instagram">Instagram</button>'+
       '<button class="chipbtn" type="button" data-act="open" data-id="music">Birthday Paattu</button>'+
       '<button class="chipbtn" type="button" data-act="open" data-id="photos">Photos</button></div>';
   }
@@ -2810,13 +3360,14 @@ function bodyHTML(id){
         '<span class="val js-batt">--%</span></div>';
   }
   if(id==="shopping"){
-    return '<p class="note" style="margin-top:0;text-align:center">Porul peru type panni Amazon-la search pannunga, illana kadai open pannunga pa.</p>'+
+    return '<p class="note" style="margin-top:0;text-align:center">Porul peru type pannunga pa — results <b>window-kulla</b> varum. Kadai app venum-na keela button mattum.</p>'+
       '<div class="urlbar"><input class="kbfield" data-shopq data-kb-field="shopping" type="text" readonly value="'+esc(S.shopQ)+'" placeholder="Porul tap panni type pannunga…" aria-label="Shopping search — tap panna floating keyboard varum">'+
       '<button class="chipbtn sel" type="button" data-act="shopgo">Search</button></div>'+
+      (S.shopQ.trim()?searchFrame(S.shopQ.trim()+" price india"):"")+
       '<div class="musicgrid">'+
-      '<button class="chipbtn" type="button" data-act="ext" data-id="amazon">Amazon</button>'+
-      '<button class="chipbtn" type="button" data-act="ext" data-id="flipkart">Flipkart</button>'+
-      '<button class="chipbtn" type="button" data-act="ext" data-id="playstore">Play Store</button>'+
+      extBtn("amazon","Amazon App")+
+      extBtn("flipkart","Flipkart App")+
+      extBtn("playstore","Play Store App")+
       '<button class="chipbtn" type="button" data-act="open" data-id="markets">Markets</button></div>';
   }
   if(id==="record"){
@@ -2848,9 +3399,9 @@ function bodyHTML(id){
   if(WIN[id]){
     var web=EXT_WEB[id];
     return launchPanel(id,web||WIN[id].t,
-      bigExtBtn(id,WIN[id].t+" Open Pannu")+
-      (web?'<button class="bigbtn ghost" type="button" data-act="site" data-id="'+esc(web)+'">Browser-la Open Pannu</button>':"")+
-      '<p class="note" style="text-align:center">Open aagala-na mela button-a marupadiyum tap pannunga pa, illa <b>Browser-la Open</b> use pannunga.</p>');
+      (web?'<button class="bigbtn" type="button" data-act="site" data-id="'+esc(web)+'">Browser Window-kulla Paaru</button>':"")+
+      '<p class="note" style="text-align:center">Idhu <b>Seetha window</b> dhaan pa — pakkathula vera app-um open pannalam, dock-la switch pannalam.</p>')+
+      extRow(id,"Real "+WIN[id].t+" App Open Pannu");
   }
   return "";
 }
@@ -2861,25 +3412,50 @@ var PLACE={
 };
 function placeOf(id){return PLACE[id]||{fx:0,fy:0,tilt:-3};}
 function effectiveOffset(id){
-  if(S.offsets[id])return S.offsets[id];
-  var p=placeOf(id),er=eyes[0].root.getBoundingClientRect();
-  var fx=S.vr?0.6:(er.width<640?0.32:1);
-  return {x:Math.round(p.fx*er.width*fx),y:Math.round(p.fy*er.height)};
+  if(S.moved[id]&&S.offsets[id])return S.offsets[id];
+  if(id==="home"||id==="library"||id==="guide")return{x:0,y:0};
+  var list=S.open.filter(function(w){return w!=="home";});
+  var i=list.indexOf(id),n=list.length;
+  if(i<0||n<2)return{x:0,y:0};
+  var er=eyes[0].root.getBoundingClientRect(),W=er.width,H=er.height;
+  var portrait=H>W;
+  var slots;
+  if(portrait){
+    slots=n===2?[[0,-0.24],[0,0.24]]:
+      n===3?[[0,-0.315],[0,0],[0,0.315]]:
+      [[0,-0.355],[0,-0.118],[0,0.118],[0,0.355]];
+  }else if(S.vr){
+    /* narrow eye: spatial arc, active front, neighbours peek at sides */
+    slots=n===2?[[-0.17,0],[0.17,0]]:
+      n===3?[[-0.21,0],[0,0],[0.21,0]]:
+      [[-0.23,-0.06],[-0.08,0.05],[0.08,-0.05],[0.23,0.06]];
+  }else{
+    slots=n===2?[[-0.255,0],[0.255,0]]:
+      n===3?[[-0.315,0],[0,0],[0.315,0]]:
+      [[-0.255,-0.14],[0.255,-0.14],[-0.255,0.15],[0.255,0.15]];
+  }
+  var sl=slots[Math.min(i,slots.length-1)];
+  return{x:Math.round(sl[0]*W),y:Math.round(sl[1]*H)};
 }
 function windowHTML(id){
   var w=WIN[id],off=effectiveOffset(id),p=placeOf(id);
   var sc=S.scales[id]||1,z=S.zmap[id]||1;
-  return '<div class="win'+(id===S.active?" act":"")+(id==="drawing"?" win-draw":"")+'" data-win="'+id+
-    '" style="--wx:'+off.x+'px;--wy:'+off.y+'px;--tilt:'+p.tilt+'deg;--ws:'+sc+';z-index:'+z+'">'+
+  var isHome=id==="home";
+  return '<div class="win'+(id===S.active&&!S.homeOn||isHome&&S.homeOn?" act":"")+(id==="drawing"?" win-draw":"")+(S.maxWin===id?" maxed":"")+'" data-win="'+id+
+    '" style="--wx:'+off.x+'px;--wy:'+off.y+'px;--tilt:'+p.tilt+'deg;--ws:'+sc+';z-index:'+(isHome?70:z)+'">'+
     '<div class="winhead" data-drag="'+id+'" title="Pinch / drag panni window nagathunga"><span class="wt">'+esc(w.t)+"</span>"+
-    '<span class="winzoom">'+
+    '<span class="wincontrols">'+
       '<button type="button" data-act="zoom" data-id="'+id+':-" aria-label="Zoom out '+esc(w.t)+'">−</button>'+
-      '<button type="button" data-act="zoom" data-id="'+id+':+" aria-label="Zoom in '+esc(w.t)+'">+</button></span>'+
-    '<button type="button" class="winclose" data-act="close" data-id="'+id+'" aria-label="Close '+esc(w.t)+'">✕</button></div>'+
+      '<button type="button" data-act="zoom" data-id="'+id+':+" aria-label="Zoom in '+esc(w.t)+'">+</button>'+
+      (isHome?"":'<button type="button" data-act="winmin" data-id="'+id+'" aria-label="Minimize '+esc(w.t)+'">▁</button>'+
+      '<button type="button" data-act="winmax" data-id="'+id+'" aria-label="Maximize '+esc(w.t)+'">'+(S.maxWin===id?"❐":"⛶")+'</button>')+
+      (isHome&&!appWindows().length?"":'<button type="button" data-act="close" data-id="'+id+'" aria-label="Close '+esc(w.t)+'">✕</button>')+"</span></div>"+
     '<div class="winbody">'+bodyHTML(id)+"</div>"+
-    '<div class="wingrab" data-drag="'+id+'" role="button" aria-label="Window nagatha pidichu drag pannunga" title="Pinch pidichu nagathunga, vitta drop aagum"><span></span><small>PINCH · NAGATHUNGA</small></div></div>';
+    '<div class="wingrab" data-drag="'+id+'" role="button" aria-label="Window nagatha pidichu drag pannunga" title="Pinch pidichu nagathunga, vitta drop aagum"><span></span><small>PINCH · NAGATHUNGA</small></div>'+
+    (isHome?"":'<div class="winresize" data-resize="'+id+'" role="button" aria-label="Window size maathunga — corner drag pannunga"></div>')+"</div>";
 }
 function focusWindow(id){
+  if(id!=="home")S.homeOn=false;
   S.active=id;S.zmap[id]=++S.zTop;
   $$(".win").forEach(function(w){
     w.classList.toggle("act",w.dataset.win===id);
@@ -2906,7 +3482,7 @@ function clampOffset(id,x,y){
 }
 function applyOffset(id,x,y){
   var o=clampOffset(id,x,y);
-  S.offsets[id]=o;
+  S.offsets[id]=o;S.moved[id]=1;
   $$('[data-win="'+id+'"]').forEach(function(w){
     w.style.setProperty("--wx",o.x+"px");w.style.setProperty("--wy",o.y+"px");
   });
@@ -2917,18 +3493,23 @@ function setWinDragging(id,on){
 }
 function resetWindowPos(id,announce){
   if(id){
-    delete S.offsets[id];delete S.scales[id];
+    delete S.offsets[id];delete S.scales[id];delete S.moved[id];
     var off=effectiveOffset(id);
     $$('[data-win="'+id+'"]').forEach(function(w){
       w.style.setProperty("--wx",off.x+"px");w.style.setProperty("--wy",off.y+"px");
       w.style.setProperty("--ws",1);});
-  }else{S.offsets={};S.scales={};}
+  }else{S.offsets={};S.scales={};S.moved={};}
   if(announce)setHudMsg("LAYOUT RESTORE AACHU ✓ — WINDOW PAZHAYA PLACE-KU VANDHACHU");
 }
-function dockBtn(act,id,ic,color,label,actv){
+function dockBtn(act,id,ic,color,label,actv,cls){
   var face=ic==="seetha"?'<span class="tile seetha-tile"><span class="seetha-mark" aria-hidden="true"></span></span>':tile(ic,color);
-  return '<button type="button" class="'+(actv?"act":"")+'" data-act="'+act+'"'+(id?' data-id="'+id+'"':"")+
+  return '<button type="button" class="'+(actv?"act":"")+(cls?" "+cls:"")+'" data-act="'+act+'"'+(id?' data-id="'+id+'"':"")+
     ' title="'+label+'" aria-label="'+label+'">'+face+"<small>"+label+"</small></button>";
+}
+function appWindows(){return S.open.filter(function(w){return w!=="home";});}
+function dockWindows(){
+  var list=appWindows().concat(S.minWins.filter(function(w){return S.open.indexOf(w)<0;}));
+  return list.filter(function(w){return w!=="control";}).slice(-5);
 }
 /* ---------- Drawing app: Iron Man glass canvas ----------
    Strokes live outside the DOM (normalized 0..1 points) so both VR eyes,
@@ -3063,7 +3644,25 @@ var KB_FIELDS={
   maps:{title:"Maps Search",action:"Maps Paaru",ph:"Place peru type pannunga…",
     get:function(){return S.mapsQ;},set:function(v){S.mapsQ=v;}},
   shopping:{title:"Shopping Search",action:"Search",ph:"Porul peru type pannunga…",
-    get:function(){return S.shopQ;},set:function(v){S.shopQ=v;}}
+    get:function(){return S.shopQ;},set:function(v){S.shopQ=v;}},
+  google:{title:"Google Search",action:"Search",ph:"Search word type pannunga…",
+    get:function(){return S.googleQ;},set:function(v){S.googleQ=v;}},
+  chrome:{title:"Chrome Search",action:"Search",ph:"Search word type pannunga…",
+    get:function(){return S.chromeQ;},set:function(v){S.chromeQ=v;}},
+  gmailto:{title:"Gmail — Yaarku",action:"Save",ph:"Email type pannunga…",
+    get:function(){return S.gmailTo;},set:function(v){S.gmailTo=v;}},
+  gmailsub:{title:"Gmail Subject",action:"Save",ph:"Subject type pannunga…",
+    get:function(){return S.gmailSub;},set:function(v){S.gmailSub=v;}},
+  gmailbody:{title:"Gmail Message",action:"Save",ph:"Message type pannunga…",
+    get:function(){return S.gmailBody;},set:function(v){S.gmailBody=v;}},
+  instagram:{title:"Instagram",action:"Paaru",ph:"Username illa post link type pannunga…",
+    get:function(){return S.igQ;},set:function(v){S.igQ=v;}},
+  wanum:{title:"WhatsApp Number",action:"Save",ph:"Friend number type pannunga…",
+    get:function(){return S.waNum;},set:function(v){S.waNum=v;}},
+  phonenum:{title:"Phone Number",action:"Save",ph:"Number type pannunga…",
+    get:function(){return S.phoneNum;},set:function(v){S.phoneNum=v;}},
+  smstext:{title:"SMS Message",action:"Save",ph:"Message type pannunga…",
+    get:function(){return S.smsText;},set:function(v){S.smsText=v;}}
 };
 var KB_ROWS_EN=[
   "1234567890".split(""),
@@ -3086,6 +3685,29 @@ var KB_ROWS_TA=[
 function kbRows(){
   if(KB.sym)return KB_ROWS_SYM;
   return KB.lang==="ta"?KB_ROWS_TA:KB_ROWS_EN;
+}
+/* Keyboard suggestions: type pandra word-ku mela 3 suggestion varum,
+   pinch / tap panna word full-a varum (video keyboard maari). */
+var KB_WORDS=["vanakkam","nandri","seetha","youtube","tamil","songs","comedy","news","music","movie","whatsapp","instagram","google","search","weather","chennai","message","birthday","physio","knee","pain","exercise","meditation","study","maps","browser","camera","photos","notes","happy","please","tomorrow","today","morning","night","friend","family","home","room","kitchen","living","bed","cinema","keyboard","apps","video","call","send","open","close"];
+function kbSuggestions(){
+  var m=KB.text.match(/([A-Za-z]+)$/);
+  var prefix=m?m[1].toLowerCase():"";
+  var out=[];
+  if(prefix.length>=1){
+    KB_WORDS.forEach(function(w){
+      if(w.indexOf(prefix)===0&&w!==prefix&&out.indexOf(w)<0)out.push(w);
+    });
+  }
+  ["vanakkam","tamil songs","youtube"].forEach(function(w){
+    if(out.length<3&&out.indexOf(w)<0)out.push(w);
+  });
+  return out.slice(0,3);
+}
+function kbSuggestHTML(){
+  return kbSuggestions().map(function(w){
+    return '<button type="button" class="kbsug" data-act="kb" data-id="sug:'+encodeURIComponent(w)+
+      '" aria-label="Suggestion '+esc(w)+'">'+esc(w)+"</button>";
+  }).join("");
 }
 function kbKeyBtn(id,label,cls,sub){
   return '<button type="button" class="kbkey'+(cls?" "+cls:"")+'" data-act="kb" data-id="'+
@@ -3116,6 +3738,7 @@ function keyboardHTML(){
     kbKeyBtn("enter","⏎ "+f.action,"action")+
     "</div>";
   return '<div class="kb" role="group" aria-label="Floating keyboard — pinch panni type pannunga">'+
+    '<div class="kbcontext">⌨ '+esc(f.title)+" · ⏎ "+esc(f.action)+"</div>"+
     '<div class="kbdragbar" data-kbdrag="1" title="Pinch pidichu keyboard nagathunga">'+
       '<span class="kbtitle">⌨ '+esc(f.title)+"</span>"+
       '<span class="kbdragpill"></span>'+
@@ -3128,9 +3751,10 @@ function keyboardHTML(){
     '<div class="kbpreview"><span class="kbtext'+(KB.text?"":" empty")+'" data-kbpreview>'+
       esc(KB.text||f.ph)+'</span><span class="kbcaret"></span>'+
       '<button type="button" class="kbclear" data-act="kb" data-id="clear" aria-label="Ellam clear pannu">✕</button></div>'+
+    '<div class="kbsuggest" data-kbsuggest aria-label="Word suggestions">'+kbSuggestHTML()+"</div>"+
     rows+bottom+
-    '<div class="kbhint">Kai line-a letter mela vechu <b>pinch / air-click</b> pannunga · illana <b>tap</b> · '+
-    'keyboard move panna mela <b>gold bar</b>-a pinch pidichu nagathunga</div>'+
+    '<div class="kbhint"><b>Rendu kaiyum</b> letter mela vechu <b>pinch</b> panna type aagum · suggestion pinch panna word varum · '+
+    'keyboard move panna mela <b>bar</b>-a pinch pidichu nagathunga</div>'+
     "</div>";
 }
 function applyKbTransform(){
@@ -3155,12 +3779,16 @@ function kbSyncPreview(){
     el.textContent=KB.text||f.ph;
     el.classList.toggle("empty",!KB.text);
   });
+  $$("[data-kbsuggest]").forEach(function(el){el.innerHTML=kbSuggestHTML();});
   if(f.set)f.set(KB.text);
   var sel={chat:"[data-chatdraft]",youtube:"[data-ytq]",whatsapp:"[data-wadraft]",
     browser:"[data-url]",notes:"[data-notedraft]",music:"[data-musicq]",
     weather:"[data-weatherq]",translate:"[data-transq]",identify:"[data-idlabel]",
     birthday:"[data-bdayname]",bdaymsg:"[data-bdaymsg]",maps:"[data-mapsq]",
-    shopping:"[data-shopq]"}[KB.field];
+    shopping:"[data-shopq]",google:"[data-googleq]",chrome:"[data-chromeq]",
+    gmailto:"[data-gmailto]",gmailsub:"[data-gmailsub]",gmailbody:"[data-gmailbody]",
+    instagram:"[data-igq]",wanum:"[data-wanum]",phonenum:"[data-phonenum]",
+    smstext:"[data-smstext]"}[KB.field];
   if(sel)$$(sel).forEach(function(el){el.value=KB.text;});
 }
 function openKeyboard(field){
@@ -3338,6 +3966,41 @@ function sendChat(text){
     },950);
   }
 }
+function ytSearchInside(q){
+  q=(q||"").trim();if(!q)return;
+  var m=q.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  S.ytQ=q;
+  if(m){S.ytId=m[1];S.ytAuto=1;S.ytSearchOn=false;}
+  else S.ytSearchOn=true;
+  openWindow("youtube");
+  setHudMsg(m?"VIDEO WINDOW-KULLA PLAY AAGUDHU ✓":"RESULTS YOUTUBE WINDOW-KULLA ✓ — VR VITTU POGALA");
+}
+function mapsInside(q){
+  q=(q||"").trim();
+  if(!q){openKeyboard("maps");return;}
+  S.mapsQ=q;S.mapsLabel=q;
+  openWindow("maps");
+  setHudMsg("MAP WINDOW-KULLA ✓ — "+q.toUpperCase()+" THEIDUREN…");
+  if(window.fetch){
+    fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q))
+      .then(function(r){return r.json();})
+      .then(function(list){
+        if(list&&list[0]){
+          S.mapsLat=parseFloat(list[0].lat);S.mapsLon=parseFloat(list[0].lon);
+          S.mapsLabel=list[0].display_name.split(",").slice(0,2).join(",");
+          if(S.open.indexOf("maps")>-1)renderOS();
+          setHudMsg("MAP ✓ — "+S.mapsLabel.toUpperCase());
+        }else setHudMsg("PLACE KIDAikkALA PA — PERU CHECK PANNUNGA");
+      }).catch(function(){setHudMsg("MAP LOAD AAGALA PA — INTERNET CHECK PANNUNGA");});
+  }
+}
+function igInside(text){
+  text=(text||"").trim();S.igQ=text;
+  var m=text.match(/instagram\.com\/(p|reel)\/([A-Za-z0-9_-]+)/);
+  S.igEmbed=m?"https://www.instagram.com/"+m[1]+"/"+m[2]+"/embed/":"";
+  openWindow("instagram");
+  setHudMsg(m?"POST WINDOW-KULLA ✓":"INSTAGRAM PANEL ✓ — FEED-KU KEELA BUTTON");
+}
 function searchAction(q){
   q=(q||"").trim();
   if(!q){setHudMsg("SEARCH WORD TYPE PANNUNGA PA");return;}
@@ -3353,13 +4016,13 @@ function searchAction(q){
     if(t===k||t.indexOf(k+" ")===0||t.indexOf(" "+k)>-1&&t.length<k.length+14){
       var id=names[k];
       closeKeyboard(false);
-      if(DIRECT[id]){openWindow(id);openExt(id);}
-      else openWindow(id);
+      openWindow(id); /* window-kulla dhaan, real app illa */
       return;
     }
   }
   closeKeyboard(false);
-  openWeb("https://www.google.com/search?q="+encodeURIComponent(q));
+  S.googleQ=q;openWindow("google");
+  setHudMsg("SEARCH RESULTS WINDOW-KULLA ✓");
 }
 function kbAction(){
   var field=KB.field,text=KB.text.trim();
@@ -3368,22 +4031,21 @@ function kbAction(){
   if(field==="search"){searchAction(text);return;}
   if(field==="youtube"){
     if(!text){setHudMsg("YOUTUBE SEARCH WORD TYPE PANNUNGA PA");return;}
-    S.ytQ=text;closeKeyboard(false);
-    var m=text.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-    if(m){S.ytId=m[1];S.ytAuto=1;renderOS();setHudMsg("VIDEO PLAY AAGUDHU ✓");}
-    else ytSearch(text);
+    closeKeyboard(false);ytSearchInside(text);
     return;
   }
   if(field==="whatsapp"){
     if(!text){setHudMsg("MESSAGE TYPE PANNUNGA PA");return;}
-    S.waDraft=text;closeKeyboard(false);
-    openWeb("https://wa.me/?text="+encodeURIComponent(text));
+    S.waDraft="";S.waChat.push(text);closeKeyboard(false);
+    openWindow("whatsapp");
+    setHudMsg("MESSAGE READY ✓ — ANUPPA KEELA BUTTON TAP PANNUNGA");
     return;
   }
   if(field==="browser"){
     if(!text)return;
     var url=/^https?:\/\//i.test(text)?text:"https://"+text;
-    S.browserUrl=url;closeKeyboard(false);openWeb(url);
+    browserGo(url);closeKeyboard(false);openWindow("browser");
+    setHudMsg("WEBSITE WINDOW-KULLA ✓");
     return;
   }
   if(field==="notes"){
@@ -3395,12 +4057,24 @@ function kbAction(){
   }
   if(field==="music"){
     if(!text){setHudMsg("PAATTU PERU TYPE PANNUNGA PA");return;}
-    S.musicQ=text;closeKeyboard(false);ytSearch(text+" song");
+    S.musicQ=text;closeKeyboard(false);ytSearchInside(text+" song");
     return;
   }
   if(field==="weather"){
-    closeKeyboard(false);
-    openWeb("https://www.google.com/search?q="+encodeURIComponent("weather "+(text||"today")));
+    S.weatherQ=text;closeKeyboard(false);openWindow("weather");
+    setHudMsg("WEATHER WINDOW-KULLA ✓");
+    return;
+  }
+  if(field==="google"||field==="chrome"){
+    if(field==="google")S.googleQ=text;else S.chromeQ=text;
+    closeKeyboard(false);openWindow(field);
+    setHudMsg("SEARCH RESULTS WINDOW-KULLA ✓");
+    return;
+  }
+  if(field==="instagram"){closeKeyboard(false);igInside(text);return;}
+  if(field==="gmailto"||field==="gmailsub"||field==="gmailbody"||
+     field==="wanum"||field==="phonenum"||field==="smstext"){
+    closeKeyboard(false);renderOS();setHudMsg("SAVE AACHU ✓ — WINDOW-KULLA DHAAN");
     return;
   }
   if(typeof kbExtraAction==="function"&&kbExtraAction(field,text))return;
@@ -3409,7 +4083,13 @@ function kbAction(){
 function kbKey(id){
   if(!id)return;
   kbPressFlash(id);
-  if(id.indexOf("ch:")===0){
+  if(id.indexOf("sug:")===0){
+    var word=decodeURIComponent(id.slice(4));
+    KB.text=KB.text.replace(/([A-Za-z]+)$/,"")+word+" ";
+    kbSyncPreview();kbSound("char");
+    setHudMsg("SUGGESTION ✓ "+word.toUpperCase());
+  }
+  else if(id.indexOf("ch:")===0){
     var ch=decodeURIComponent(id.slice(3));
     if(KB.lang==="en"&&KB.shift&&/[a-z]/.test(ch))ch=ch.toUpperCase();
     kbAppend(ch);kbSound("char");
@@ -3444,6 +4124,30 @@ function kbKey(id){
   else if(id==="zoomin"){kbSound("char");setHudMsg("KEYBOARD ZOOM "+Math.round(setKbScale(KB.scale+0.1)*100)+"%");}
   else if(id==="zoomout"){kbSound("char");setHudMsg("KEYBOARD ZOOM "+Math.round(setKbScale(KB.scale-0.1)*100)+"%");}
 }
+/* touch swipe: app grid / YouTube grid page maarum (kai swipe-um idhe dhaan) */
+var gridTouch=null,gridSwipeSuppressUntil=0;
+document.addEventListener("pointerdown",function(ev){
+  var g=ev.target.closest?ev.target.closest("[data-palmgrid],[data-ytgrid]"):null;
+  if(!g)return;
+  gridTouch={pid:ev.pointerId,sx:ev.clientX,sy:ev.clientY,yt:g.hasAttribute("data-ytgrid")};
+});
+document.addEventListener("pointerup",function(ev){
+  if(!gridTouch||ev.pointerId!==gridTouch.pid)return;
+  var dx=ev.clientX-gridTouch.sx,dy=ev.clientY-gridTouch.sy,yt=gridTouch.yt;
+  gridTouch=null;
+  if(Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.4)return;
+  gridSwipeSuppressUntil=Date.now()+350;
+  if(yt){
+    S.ytPage=dx<0?(S.ytPage+1)%3:(S.ytPage+2)%3;
+    renderOS();setHudMsg("YOUTUBE GRID PAGE "+(S.ytPage+1)+"/3 ✓");
+  }else gridPageGo(dx<0?"next":"prev");
+});
+document.addEventListener("click",function(ev){
+  if(Date.now()<gridSwipeSuppressUntil&&ev.target.closest&&
+     ev.target.closest("[data-palmgrid],[data-ytgrid]")){
+    ev.stopPropagation();ev.preventDefault();
+  }
+},true);
 /* touch / mouse drag on the keyboard gold bar (hand pinch-drag is in hand code) */
 var kbTouchDrag=null,kbLastBarTap=0;
 document.addEventListener("pointerdown",function(ev){
@@ -3841,14 +4545,13 @@ function kbExtraAction(field,text){
     setHudMsg("MESSAGE SAVE AACHU ✓");return true;}
   if(field==="maps"){
     if(!text){setHudMsg("PLACE PERU TYPE PANNUNGA PA");return true;}
-    S.mapsQ=text;closeKeyboard(false);
-    openWeb("https://www.google.com/maps/search/"+encodeURIComponent(text));
+    closeKeyboard(false);mapsInside(text);
     return true;
   }
   if(field==="shopping"){
     if(!text){setHudMsg("PORUL PERU TYPE PANNUNGA PA");return true;}
-    S.shopQ=text;closeKeyboard(false);
-    openWeb("https://www.amazon.in/s?k="+encodeURIComponent(text));
+    S.shopQ=text;closeKeyboard(false);openWindow("shopping");
+    setHudMsg("SHOPPING RESULTS WINDOW-KULLA ✓");
     return true;
   }
   return false;
@@ -3925,30 +4628,45 @@ function extraAction(act,id){
   }
   else if(act==="calc")calcKey(id);
   else if(act==="torch")torchToggle();
-  else if(act==="mapsgo"){
-    if(S.mapsQ.trim())openWeb("https://www.google.com/maps/search/"+encodeURIComponent(S.mapsQ.trim()));
-    else openKeyboard("maps");
-  }
+  else if(act==="mapsgo"){mapsInside(S.mapsQ);}
   else if(act==="shopgo"){
-    if(S.shopQ.trim())openWeb("https://www.amazon.in/s?k="+encodeURIComponent(S.shopQ.trim()));
+    if(S.shopQ.trim()){openWindow("shopping");setHudMsg("SHOPPING RESULTS WINDOW-KULLA ✓");}
     else openKeyboard("shopping");
   }
 }
 
 function renderOS(){
-  var wins=S.open.map(windowHTML).join("");
+  var apps=appWindows();
+  S.multi=apps.length>1;
+  var wins=(S.homeOn&&apps.length?windowHTML("home"):"")+S.open.map(windowHTML).join("");
+  var dw=dockWindows();
+  var winBtns=dw.map(function(id){
+    var w=WIN[id],min=S.minWins.indexOf(id)>-1&&S.open.indexOf(id)<0;
+    return dockBtn("dockwin",id,w.ic,w.c,SHORT[id]||w.t,id===S.active&&!S.homeOn&&!min,min?"minwin":"");
+  }).join("");
+  if(!dw.length){
+    winBtns=dockBtn("open","youtube","youtube","#ffffff","YouTube",false)+
+      dockBtn("open","drkichi","pulse","linear-gradient(140deg,#0f766e,#2dd4bf)","Physio",false);
+  }
   var dock=
     dockBtn("back","","back","linear-gradient(140deg,#0b5563,#12808a)","Pinnaadi",false)+
-    dockBtn("home","","seetha","","Apps",S.active==="home"&&!S.minimized)+
-    dockBtn("open","youtube","youtube","#ffffff","YouTube",S.active==="youtube"&&!S.minimized)+
-    dockBtn("open","drkichi","pulse","linear-gradient(140deg,#0f766e,#2dd4bf)","Physio",S.active==="drkichi"&&!S.minimized)+
+    dockBtn("home","","seetha","","Apps",S.homeOn||S.active==="home")+
+    winBtns+
     dockBtn("hand","","hand","linear-gradient(140deg,#059669,#3dff8e)","Kai",handOn)+
-    dockBtn("open","control","gear","linear-gradient(140deg,#475569,#94a3b8)","Options",S.active==="control"&&!S.minimized)+
+    dockBtn("open","control","gear","linear-gradient(140deg,#475569,#94a3b8)","Options",S.active==="control"&&!S.homeOn)+
     dockBtn("exit","","power","linear-gradient(140deg,#7a3b12,#c2611a)","Veliya",false);
+  var tabsHtml=dw.length>1||S.minWins.length?dw.map(function(id){
+    var min=S.minWins.indexOf(id)>-1&&S.open.indexOf(id)<0;
+    return '<button type="button" class="'+(id===S.active&&!S.homeOn&&!min?"act":"")+(min?" minwin":"")+
+      '" data-act="dockwin" data-id="'+id+'" aria-label="'+esc(WIN[id].t)+' window-ku po">'+
+      esc(SHORT[id]||WIN[id].t)+(min?" ▁":"")+"</button>";
+  }).join(""):"";
   eyes.forEach(function(e){
-    e.tabs.innerHTML="";
+    e.tabs.className="tabs wintabs";
+    e.tabs.innerHTML=tabsHtml;
     e.winarea.innerHTML=wins;
     e.dock.innerHTML=dock;
+    e.dock.classList.toggle("many",dw.length>=3);
     e.env.className="env "+S.env;
     e.env.style.opacity=(S.passthrough&&(stream||S.photoURL))?"0":"1";
     e.video.style.display=(S.passthrough&&stream)?"block":"none";
@@ -3957,6 +4675,7 @@ function renderOS(){
     e.root.classList.toggle("scanning",S.scanning);
   });
   stage.classList.toggle("max",S.maximized);
+  [1,2,3,4].forEach(function(n){stage.classList.toggle("wins-"+n,apps.length===n);});
   applyIpd();tickClock();showBatt();updateCamLabels();
   if(S.open.indexOf("drawing")>-1)requestAnimationFrame(paintDraw);
   if(S.open.indexOf("games")>-1)syncGames();
@@ -3964,10 +4683,21 @@ function renderOS(){
   if(S.open.indexOf("drkichi")>-1&&typeof PHY!=="undefined")requestAnimationFrame(phySyncDom);
   stage.classList.toggle("hand-on",handOn);
   stage.classList.toggle("cinema",!!S.cinema);
-  stage.classList.toggle("multi",!!S.multi);
-  stage.classList.toggle("home-on",S.active==="home"&&!S.minimized&&S.open.indexOf("home")>-1);
+  stage.classList.toggle("bigscreen",!!S.bigScreen);
+  stage.classList.toggle("multi",apps.length>1);
+  stage.classList.toggle("home-on",S.homeOn||S.active==="home");
   stage.classList.toggle("torchscreen",!!S.torchScreen);
   stage.classList.toggle("focus",!!S.focusMode);
+  stage.classList.toggle("recline",!!S.recline);
+  stage.style.setProperty("--glassA",Math.max(0.45,Math.min(0.98,S.glass/100)));
+  eyes.forEach(function(e){if(e.wrist){
+    e.wrist.classList.toggle("show",!!S.wristOn);
+    if(S.wristOn&&!e.wrist.style.left){e.wrist.style.left="50%";e.wrist.style.top="78%";}
+    var rb=e.wrist.querySelector('[data-wrist="recline"]');
+    if(rb)rb.classList.toggle("on",!!S.recline);
+    var bb=e.wrist.querySelector('[data-wrist="big"]');
+    if(bb)bb.classList.toggle("on",!!S.bigScreen);
+  }});
   $$(".petfloat").forEach(function(el){el.classList.toggle("show",!!S.petOn);});
   petSync();
   renderKeyboard();
@@ -3975,71 +4705,101 @@ function renderOS(){
     $$("[data-chatlog]").forEach(function(el){el.scrollTop=el.scrollHeight;});
   });
 }
+function focusWin(id){
+  S.homeOn=false;S.active=id;S.zmap[id]=++S.zTop;S.minimized=false;
+  renderOS();
+}
 function openWindow(id){
   setRadial(false);
   if(id==="home"){goHome();return;}
-  if(id==="cinema"){openWindow("youtube");S.cinema=true;renderOS();
-    setHudMsg("CINEMA MODE ✓ — PERIYA SCREEN · SWIPE = 10 SEC");return;}
+  if(id==="cinema"){openWindow("youtube");S.cinema=true;S.bigScreen=true;S.recline=true;
+    S.roomPreset="bed";S.maxWin="youtube";renderOS();
+    setHudMsg("CINEMA ✓ — BED RECLINE, PERIYA SCREEN · SWIPE = 10 SEC");return;}
   closeKeyboard(false);
-  S.multi=false;if(id!=="youtube")S.cinema=false;
+  if(id!=="youtube"){S.cinema=false;if(S.maxWin==="youtube")S.maxWin=null;}
   if(id!=="study")S.focusMode=false;
   if(id!=="meditation"&&typeof MED!=="undefined"&&MED.on){MED.on=false;medClearTimers();MED.phase="Ready pa";MED.cls="";}
-  if(S.active==="drkichi"&&id!=="drkichi"&&typeof PHY!=="undefined"&&(PHY.on||PHY.loading)){phyStop();PHY.tv=false;}
-  S.open=[id];
+  /* multitasking: keep other windows, picker windows close */
+  var apps=appWindows().filter(function(w){return w!=="library"&&w!=="guide";});
+  var wasOpen=apps.indexOf(id)>-1;
+  if(!wasOpen){
+    apps.push(id);
+    /* limit clutter: max S.maxWins screens; oldest goes to dock minimized */
+    while(apps.length>S.maxWins){
+      var old=apps.shift();
+      if(S.minWins.indexOf(old)<0)S.minWins.push(old);
+      if(S.maxWin===old)S.maxWin=null;
+      setHudMsg(WIN[old].t.toUpperCase()+" DOCK-LA MINIMIZE AACHU — TAP PANNA VARUM");
+    }
+  }
+  S.open=apps;
+  S.minWins=S.minWins.filter(function(w){return w!==id;});
+  S.homeOn=false;
   if(S.windows[S.windows.length-1]!==id)S.windows.push(id);
   S.active=id;S.zmap[id]=++S.zTop;S.minimized=false;renderOS();
-  setHudMsg(WIN[id].t.toUpperCase()+" OPEN AACHU \u2713");
+  setHudMsg(WIN[id].t.toUpperCase()+(wasOpen?" WINDOW MUNNADI VANDHACHU ✓":
+    apps.length>1?" WINDOW OPEN AACHU ✓ — "+apps.length+" WINDOW MULTITASKING":" WINDOW OPEN AACHU ✓ — VR-KULLA DHAAN"));
+}
+function minimizeWindow(id){
+  if(S.open.indexOf(id)<0)return;
+  if(id==="drkichi"&&typeof PHY!=="undefined"){phyStop();PHY.tv=false;}
+  S.open=S.open.filter(function(w){return w!==id;});
+  if(S.minWins.indexOf(id)<0)S.minWins.push(id);
+  if(S.maxWin===id)S.maxWin=null;
+  var apps=appWindows();
+  if(apps.length){S.active=apps[apps.length-1];S.zmap[S.active]=++S.zTop;}
+  else{S.open=["home"];S.active="home";S.homeOn=false;}
+  renderOS();
+  setHudMsg(WIN[id].t.toUpperCase()+" MINIMIZE AACHU ▁ — DOCK-LA TAP PANNA VARUM");
 }
 function closeWindow(id){
-  if(id==="drkichi"&&typeof PHY!=="undefined"){phyStop();PHY.tv=false;}
-  if(S.multi&&S.open.length>1){
-    S.open=S.open.filter(function(w){return w!==id;});
-    if(S.open.length<2)S.multi=false;
-    S.active=S.open[S.open.length-1];
-    S.zmap[S.active]=++S.zTop;renderOS();
-    setHudMsg(WIN[id].t.toUpperCase()+" CLOSE AACHU ✓");
+  if(id==="home"){
+    if(appWindows().length){S.homeOn=false;renderOS();setHudMsg("APPS MARANJACHU — WINDOWS IRUKKU ✓");}
     return;
   }
-  goHome();
+  if(id==="drkichi"&&typeof PHY!=="undefined"){phyStop();PHY.tv=false;}
+  S.open=S.open.filter(function(w){return w!==id;});
+  S.minWins=S.minWins.filter(function(w){return w!==id;});
+  if(S.maxWin===id)S.maxWin=null;
+  delete S.moved[id];delete S.offsets[id];
+  var apps=appWindows();
+  if(apps.length){
+    if(S.active===id||S.open.indexOf(S.active)<0)S.active=apps[apps.length-1];
+    S.zmap[S.active]=++S.zTop;
+  }else{S.open=["home"];S.active="home";S.homeOn=false;}
+  renderOS();
+  setHudMsg(WIN[id].t.toUpperCase()+" CLOSE AACHU ✓"+(apps.length?" — "+apps.length+" WINDOW INNUM IRUKKU":""));
 }
 function openMultiWindow(){
   setRadial(false);closeKeyboard(false);
   if(typeof PHY!=="undefined"&&(PHY.on||PHY.loading)){phyStop();PHY.tv=false;}
-  S.cinema=false;S.multi=true;
+  S.cinema=false;S.maxWin=null;S.homeOn=false;
+  ["youtube","whatsapp","notes"].forEach(function(id){delete S.moved[id];delete S.scales[id];});
+  S.minWins=S.minWins.filter(function(w){return ["youtube","whatsapp","notes"].indexOf(w)<0;});
   S.open=["youtube","whatsapp","notes"];
   S.windows=["youtube","whatsapp","notes"];
   S.active="youtube";S.minimized=false;
-  var er=eyes[0].root.getBoundingClientRect();
-  var portrait=er.height>er.width;
-  if(portrait){
-    S.offsets.youtube={x:0,y:Math.round(-er.height*0.24)};
-    S.offsets.whatsapp={x:0,y:Math.round(er.height*0.02)};
-    S.offsets.notes={x:0,y:Math.round(er.height*0.26)};
-    S.scales.youtube=0.92;S.scales.whatsapp=0.78;S.scales.notes=0.78;
-  }else{
-    var fx=S.vr?0.5:1;
-    S.offsets.youtube={x:Math.round(-er.width*0.21*fx),y:Math.round(-er.height*0.03)};
-    S.offsets.whatsapp={x:Math.round(er.width*0.30*fx),y:Math.round(-er.height*0.21)};
-    S.offsets.notes={x:Math.round(er.width*0.30*fx),y:Math.round(er.height*0.23)};
-    S.scales.youtube=0.94;S.scales.whatsapp=0.60;S.scales.notes=0.60;
-  }
   S.open.forEach(function(id){S.zmap[id]=++S.zTop;});
   renderOS();
-  setHudMsg("MULTI-WINDOW ✓ — YOUTUBE + WHATSAPP + NOTES");
+  setHudMsg("MULTITASKING ✓ — YOUTUBE + WHATSAPP + NOTES PAKKATHULA PAKKATHULA");
 }
 function goHome(){
-  setRadial(false);closeKeyboard(false);S.cinema=false;S.multi=false;S.focusMode=false;
+  setRadial(false);closeKeyboard(false);S.cinema=false;S.focusMode=false;
   if(typeof MED!=="undefined"&&MED.on){MED.on=false;medClearTimers();MED.phase="Ready pa";MED.cls="";}
-  if(typeof PHY!=="undefined"&&(PHY.on||PHY.loading)){phyStop();PHY.tv=false;}
-  resetWindowPos(null,false);
-  anchorBase=null;gazeBase=null;anchorTarget={x:0,y:0};anchorCur={x:0,y:0};applyAnchor();
-  S.windows=["home"];S.open=["home"];S.active="home";S.minimized=false;renderOS();
-  setHudMsg("APPS \u2713 — APP TAP / PINCH PANNUNGA");
+  /* Vision Pro home: grid comes in front, open windows stay behind */
+  if(appWindows().length){
+    S.homeOn=true;renderOS();
+    setHudMsg("APPS ✓ — APP TAP PANNA PAKKATHULA WINDOW VARUM · WINDOWS PINNADI IRUKKU");
+  }else{
+    S.open=["home"];S.active="home";S.homeOn=false;S.minimized=false;renderOS();
+    setHudMsg("APPS ✓ — APP TAP / PINCH PANNUNGA, WINDOW VR-KULLA VARUM");
+  }
 }
 function goBack(){
   if(KB.open){closeKeyboard(true);return;}
   if(radialOn){setRadial(false);return;}
-  if(S.cinema){S.cinema=false;renderOS();setHudMsg("CINEMA OFF ✓");return;}
+  if(S.cinema){S.cinema=false;S.maxWin=null;renderOS();setHudMsg("CINEMA OFF ✓");return;}
+  if(S.homeOn&&appWindows().length){S.homeOn=false;renderOS();setHudMsg("WINDOWS-KU VANDHACHU ✓");return;}
   if(S.active!=="home")goHome();
 }
 function applyIpd(){
@@ -4069,9 +4829,10 @@ function enterOS(vr,passthrough,win){
   gazeMoved=false;dwellEl=null;anchorBase=null;anchorTarget={x:0,y:0};anchorCur={x:0,y:0};applyAnchor();
   stage.className="open"+(vr?" vr":"");
   document.body.style.overflow="hidden";
+  S.minWins=[];S.homeOn=false;S.maxWin=null;S.moved={};S.offsets={};
   if(win){S.windows=[win];S.open=[win];S.active=win;}
   else{S.windows=["home"];S.open=["home"];S.active="home";}
-  gazeBase=null;
+  gazeBase=null;gazeMoved=false;moveGaze(0,0);
   S.minimized=false;
   renderOS();requestWakeLock();
   if(passthrough){setPassthrough(true);if(!handOn&&!handLoading)startHand();}
@@ -4112,7 +4873,7 @@ $("#permStart").addEventListener("click",function(){
     /* one prompt for camera + mic; mic track stops right away,
        Seetha voice asks again only when you tap Pesu */
     navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}},audio:true
+      video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:true
     }).then(function(s){
       s.getAudioTracks().forEach(function(t){t.stop();});
       attachStream(s);go();
@@ -4242,7 +5003,7 @@ function renderSetup(){
     }
     setupPermState="Permission kekuren… Allow kudunga pa.";renderSetup();
     navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}},audio:true
+      video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:true
     }).then(function(s){
       s.getAudioTracks().forEach(function(t){t.stop();});
       S.passthrough=true;attachStream(s);
@@ -4342,6 +5103,10 @@ function attachStream(s){
     var p=e.video.play();if(p&&p.catch)p.catch(function(){});
   });
   setCamState("ON");renderOS();setHudMsg("ROOM THERIYUDHU — PASSTHROUGH ON");
+  /* camera vandhachu-na kai tracking automatic-a start (user OFF pannalana) */
+  if(handOn)handLastResultAt=Date.now();
+  if(S.mode==="os"&&S.passthrough&&!handUserOff&&!handOn&&!handLoading&&!(typeof PHY!=="undefined"&&(PHY.on||PHY.loading)))
+    setTimeout(function(){if(stream&&S.passthrough&&!handOn&&!handLoading)startHand();},250);
   if(blackTimer)clearInterval(blackTimer);
   blackTimer=setInterval(checkBlack,1800);
   setTimeout(checkBlack,1200);
@@ -4358,7 +5123,12 @@ function startCamera(){
   stopStream();
   setHudMsg("CAMERA START AAGUDHU… PERMISSION KETTA ALLOW KUDUNGA");
   camPromise=navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}},audio:false
+      video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false
+    }).catch(function(){
+      /* sila phone-la size/fps constraint fail aagum: simple-a marupadiyum */
+      return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:false});
+    }).catch(function(){
+      return navigator.mediaDevices.getUserMedia({video:true,audio:false});
     }).then(function(s){attachStream(s);return true;}).catch(function(err){camError(err);return false;})
     .then(function(ok){camPromise=null;return ok;});
   return camPromise;
@@ -4371,7 +5141,8 @@ function setPassthrough(on){
   });
   renderOS();
   if(S.passthrough&&!stream&&!S.photoURL)startCamera();
-  else if(S.passthrough)setHudMsg(stream?"PASSTHROUGH ON — UNGA ROOM":"PHOTO PASSTHROUGH ON");
+  else if(S.passthrough){setHudMsg(stream?"PASSTHROUGH ON — UNGA ROOM":"PHOTO PASSTHROUGH ON");
+    if(stream&&!handUserOff&&!handOn&&!handLoading)startHand();}
   else setHudMsg("ENVIRONMENT: "+S.env.toUpperCase());
 }
 /* native camera photo */
@@ -4401,10 +5172,8 @@ function openExt(key){
   if(u.indexOf("http")===0)openWeb(u);
   else window.location.assign(u);
 }
-function ytSearch(q){
-  window.location.assign(intentUrl("www.youtube.com","/results?search_query="+encodeURIComponent(q),
-    "com.google.android.youtube","https://www.youtube.com/results?search_query="+encodeURIComponent(q)));
-}
+/* NOTE: no ytSearch() leaving VR — search stays in the YouTube window.
+   Real YouTube app opens only from the explicit button in that window. */
 function ytCmd(func){
   $$(".ytframe").forEach(function(f,i){
     if(!f.contentWindow)return;
@@ -4441,16 +5210,102 @@ document.addEventListener("click",function(ev){
     setHudMsg(S.lockPlace?"LOCK PLACE ON ✓ — HEAD THIRUPPUNA GRID ROOM-LA NIKKUM":"LOCK PLACE OFF — GRID SCREEN-ODA VARUM");
   }
   else if(act==="cinema"){
-    if(S.cinema){S.cinema=false;renderOS();setHudMsg("CINEMA OFF ✓");}
+    if(S.cinema){S.cinema=false;S.recline=false;S.maxWin=null;renderOS();setHudMsg("CINEMA OFF ✓ — RECLINE OFF");}
     else openWindow("cinema");
   }
+  else if(act==="bigscreen"){
+    S.bigScreen=!S.bigScreen;renderOS();
+    setHudMsg(S.bigScreen?"BIG SCREEN ✓ — WINDOW ROOM WALL MAARI PERUSU":"BIG SCREEN OFF ✓");
+  }
+  else if(act==="gridpage")gridPageGo(id);
+  else if(act==="ytpage"){
+    if(id==="next")S.ytPage=(S.ytPage+1)%3;
+    else if(id==="prev")S.ytPage=(S.ytPage+2)%3;
+    else S.ytPage=Math.max(0,Math.min(2,+id||0));
+    renderOS();setHudMsg("YOUTUBE GRID PAGE "+(S.ytPage+1)+"/3 ✓ — SWIPE PANNA ADUTHA PAGE");
+  }
+  else if(act==="browsertab"){
+    var bt2=browserTab();
+    if(id==="new"){
+      S.browserTabs.push({url:"https://en.wikipedia.org/wiki/Virtual_reality",
+        hist:["https://en.wikipedia.org/wiki/Virtual_reality"],hi:0});
+      S.browserTab=S.browserTabs.length-1;
+      setHudMsg("PUDHU TAB ✓ — ADDRESS TAP PANNA KEYBOARD VARUM");
+    }else if(id==="back"&&bt2.hi>0){bt2.hi--;bt2.url=bt2.hist[bt2.hi];}
+    else if(id==="fwd"&&bt2.hi<bt2.hist.length-1){bt2.hi++;bt2.url=bt2.hist[bt2.hi];}
+    else if(id==="reload"){S.browserNonce=Date.now();setHudMsg("RELOAD ✓");}
+    else if(id&&id.indexOf("close:")===0){
+      var ci=+id.slice(6);
+      if(S.browserTabs.length>1){
+        S.browserTabs.splice(ci,1);
+        if(S.browserTab>=S.browserTabs.length)S.browserTab=S.browserTabs.length-1;
+        setHudMsg("TAB CLOSE AACHU ✓");
+      }
+    }else if(id!==null&&id!==""){S.browserTab=Math.max(0,Math.min(S.browserTabs.length-1,+id||0));}
+    S.browserUrl=browserTab().url;
+    renderOS();
+  }
   else if(act==="multi")openMultiWindow();
+  else if(act==="roompreset")applyRoomPreset(id,true);
+  else if(act==="roomcycle"){
+    var order=["living","kitchen","bed"];
+    applyRoomPreset(order[(order.indexOf(S.roomPreset)+1)%order.length],true);
+  }
+  else if(act==="recline"){
+    S.recline=!S.recline;renderOS();
+    setHudMsg(S.recline?"RECLINE ON ✓ — SCREEN MELA SAAYUM, PADUTHU PAARUNGA":"RECLINE OFF ✓");
+  }
+  else if(act==="maxwins"){
+    S.maxWins=Math.max(2,Math.min(4,+id||3));
+    var excess=appWindows();
+    while(excess.length>S.maxWins){
+      var oldW=excess.shift();
+      S.open=S.open.filter(function(w){return w!==oldW;});
+      if(S.minWins.indexOf(oldW)<0)S.minWins.push(oldW);
+      if(S.maxWin===oldW)S.maxWin=null;
+    }
+    if(!appWindows().length){S.open=["home"];S.active="home";}
+    else if(S.open.indexOf(S.active)<0)S.active=appWindows()[appWindows().length-1];
+    renderOS();setHudMsg("MAX "+S.maxWins+" WINDOW ✓ — CLUTTER KAMMI, MICHAM DOCK-LA");
+  }
+  else if(act==="wrist"){
+    S.wristOn=!S.wristOn;wristAuto=false;renderOS();
+    setHudMsg(S.wristOn?"PALM MENU ✓ — PALM UP KAATUNALUM VARUM · APPS PINCH PANNA GRID":"PALM MENU MARANJACHU");
+  }
+  else if(act==="wristclose"){
+    S.wristOn=false;wristAuto=false;renderOS();
+    setHudMsg("PALM MENU MARANJACHU");
+  }
   else if(act==="envmenu")openWindow("environment");
   else if(act==="weathergo"){
-    openWeb("https://www.google.com/search?q="+encodeURIComponent("weather "+(S.weatherQ||"today")));}
+    if(S.weatherQ.trim()){openWindow("weather");setHudMsg("WEATHER WINDOW-KULLA ✓");}
+    else openKeyboard("weather");}
   else if(act==="musicgo"){
-    if(S.musicQ.trim())ytSearch(S.musicQ.trim()+" song");
+    if(S.musicQ.trim())ytSearchInside(S.musicQ.trim()+" song");
     else openKeyboard("music");}
+  else if(act==="websearch"){
+    var wq=id==="google"?S.googleQ:S.chromeQ;
+    if(wq.trim()){openWindow(id);setHudMsg("SEARCH RESULTS WINDOW-KULLA ✓");}
+    else openKeyboard(id);}
+  else if(act==="websearchq"){
+    var wp=id.split(":"),wq2=wp.slice(1).join(":");
+    if(wp[0]==="google")S.googleQ=wq2;else S.chromeQ=wq2;
+    openWindow(wp[0]);setHudMsg("SEARCH RESULTS WINDOW-KULLA ✓");}
+  else if(act==="iggo"){igInside(S.igQ);}
+  else if(act==="waadd"){
+    var waWin=el.closest(".win"),waInp=waWin?waWin.querySelector("[data-wadraft]"):null;
+    var waText=(waInp?waInp.value.trim():"")||S.waDraft.trim();
+    if(!waText){openKeyboard("whatsapp");return;}
+    S.waChat.push(waText);S.waDraft="";renderOS();
+    setHudMsg("MESSAGE READY ✓ — ANUPPA KEELA BUTTON TAP PANNUNGA");}
+  else if(act==="gmailsend"){
+    var mail="mailto:"+encodeURIComponent(S.gmailTo.trim())+
+      "?subject="+encodeURIComponent(S.gmailSub)+"&body="+encodeURIComponent(S.gmailBody);
+    openWeb(mail);}
+  else if(act==="callgo"){if(S.phoneNum.trim())window.location.assign("tel:"+S.phoneNum.replace(/[^+0-9]/g,""));else openKeyboard("phonenum");}
+  else if(act==="smsgo"){
+    if(S.phoneNum.trim())window.location.assign("sms:"+S.phoneNum.replace(/[^+0-9]/g,"")+"?&body="+encodeURIComponent(S.smsText));
+    else openKeyboard("phonenum");}
   else if(act==="notesave"){
     if(S.noteDraft.trim()){S.notes.unshift(S.noteDraft.trim());S.noteDraft="";
       if(KB.open&&KB.field==="notes"){KB.text="";kbSyncPreview();}
@@ -4464,51 +5319,63 @@ document.addEventListener("click",function(ev){
     setHudMsg("CAMERA OPEN AAGUDHU…");
     $("#nativeInput").click();
   }
-  else if(act==="open"&&DIRECT[id]){
-    if(S.mode!=="os")enterOS(false,false,id);else openWindow(id);
-    setHudMsg(WIN[id].t.toUpperCase()+" OPEN AAGUDHU… VARALANA KEELA BUTTON MARUPADIYUM TAP PANNUNGA");
-    openExt(id); /* synchronous: tap/pinch gesture-oda app open aagum,
-                    varalana panel-la retry button irukku */
-  }
   else if(act==="open"){
+    /* app tap = floating window INSIDE Seetha, never the phone app */
     if(S.mode!=="os")enterOS(false,false,id);
     else openWindow(id);
   }
   else if(act==="ytplay"){S.ytAuto=1;renderOS();setHudMsg("YOUTUBE PLAY AAGUDHU");}
   else if(act==="ytpause")ytCmd("pauseVideo");
-  else if(act==="ytsearch")ytSearch(id);
+  else if(act==="ytsearch")ytSearchInside(id);
   else if(act==="ytgo"){
     var ywin=el.closest(".win"),yin=ywin?ywin.querySelector("[data-ytq]"):null;
     var q=(yin?yin.value.trim():"")||S.ytQ.trim();
     if(!q){openKeyboard("youtube");return;}
-    S.ytQ=q;
-    var m=q.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-    if(m){S.ytId=m[1];renderOS();setHudMsg("VIDEO LOAD AACHU — PLAY TAP PANNUNGA");}
-    else ytSearch(q);
+    ytSearchInside(q);
   }
   else if(act==="back")goBack();
   else if(act==="home")goHome();
-  else if(act==="focus"){focusWindow(id);}
-  else if(act==="minimize"){closeWindow(S.active);}
-  else if(act==="maximize"){S.maximized=!S.maximized;renderOS();}
+  else if(act==="focus"){focusWindow(id);renderOS();}
+  else if(act==="dockwin"){
+    if(S.open.indexOf(id)>-1&&S.active===id&&!S.homeOn)minimizeWindow(id);
+    else openWindow(id);}
+  else if(act==="winmin"||act==="minimize")minimizeWindow(id||S.active);
+  else if(act==="winmax"||act==="maximize"){
+    var mid=id||S.active;
+    S.maxWin=S.maxWin===mid?null:mid;S.active=mid;S.homeOn=false;S.zmap[mid]=++S.zTop;
+    renderOS();setHudMsg(WIN[mid].t.toUpperCase()+(S.maxWin?" PERIYA WINDOW ⛶":" NORMAL WINDOW ❐"));}
   else if(act==="close")closeWindow(id);
   else if(act==="exit")exitOS();
   else if(act==="ext")openExt(id);
-  else if(act==="site"){S.browserUrl=id;openWeb(id);}
+  else if(act==="site"){browserGo(id);openWindow("browser");setHudMsg("BROWSER WINDOW-KULLA ✓");}
   else if(act==="go"||act==="exturl"){
     var win=el.closest(".win"),input=win?win.querySelector("[data-url]"):null;
     var url=input?input.value.trim():"";
     if(url&&!/^https?:\/\//i.test(url))url="https://"+url;
     if(!url)return;
-    S.browserUrl=url;openWeb(url);
+    browserGo(url);
+    if(act==="exturl")openWeb(url); /* explicit veliya button mattum */
+    else{openWindow("browser");setHudMsg("WEBSITE WINDOW-KULLA ✓");}
   }
   else if(act==="passthrough")setPassthrough(!S.passthrough);
   else if(act==="env"){S.env=id;S.passthrough=false;renderOS();setHudMsg("ENVIRONMENT: "+id.toUpperCase());}
   else if(act==="hand")toggleHand();
-  else if(act==="handretry"){if(handOn||handLoading)stopHand();startHand();}
+  else if(act==="handretry"){
+    handUserOff=false;
+    if(handBroken){handCdnIdx=(handCdnIdx+1)%HAND_CDNS.length;handsObj=null;handBroken=false;}
+    if(handOn||handLoading)stopHand();
+    handUserOff=false;startHand();
+  }
   else if(act==="setup")openSetup(true);
   else if(act==="camstart"){S.passthrough=true;renderOS();startCamera();}
-  else if(act==="camflip"){facing=(facing==="environment")?"user":"environment";S.passthrough=true;renderOS();startCamera();}
+  else if(act==="camflip"){
+    facing=(facing==="environment")?"user":"environment";S.passthrough=true;renderOS();
+    setHudMsg(facing==="user"?"MUN CAMERA — kaiya munnaadi kaatunga":"PIN CAMERA — kaiya munnaadi kaatunga");
+    if(handOn||handLoading)updateHandHud("load","CAMERA MAARUDHU… kai marupadiyum varum",0);
+    startCamera().then(function(ok){
+      if(ok&&!handUserOff&&!handOn&&!handLoading)startHand();
+    });
+  }
   else if(act==="camstop"){if(handOn||handLoading)toggleHand();stopStream();S.passthrough=false;setCamState("OFF");renderOS();}
   else if(act==="scan"){S.scanning=!S.scanning;renderOS();setHudMsg(S.scanning?"SCAN PANDREN…":"SCAN OFF");}
   else if(act==="filter"){
@@ -4516,7 +5383,7 @@ document.addEventListener("click",function(ev){
     eyes.forEach(function(e){e.video.style.filter=FILTERS[S.filterIdx].css;e.img.style.filter=FILTERS[S.filterIdx].css;});
     renderOS();setHudMsg("FILTER: "+FILTERS[S.filterIdx].n.toUpperCase());
   }
-  else if(act==="recenter"){gazeBase=null;anchorBase=null;xrBase=null;anchorTarget={x:0,y:0};moveGaze(0,0);resetWindowPos(S.active,false);setHudMsg("RECENTERED — WINDOW CENTER");}
+  else if(act==="recenter"){gazeBase=null;anchorBase=null;xrBase=null;anchorTarget={x:0,y:0};moveGaze(0,0);resetWindowPos(S.active,false);setHudMsg("RECENTERED — WINDOW SLOT-KU VANDHACHU");}
   else if(act==="fullscreen"){
     if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
     else goFullscreenLandscape(S.vr);
@@ -4526,11 +5393,12 @@ document.addEventListener("click",function(ev){
   else if(act==="speak")speak("greet");
   else if(act==="mic")startMic();
   else if(act==="wasend"){
+    /* explicit send button mattum VR vittu pogum */
     var win2=el.closest(".win"),inp=win2?win2.querySelector("[data-wadraft]"):null;
-    var text=(inp?inp.value.trim():"")||S.waDraft.trim();
+    var text=(inp?inp.value.trim():"")||S.waDraft.trim()||S.waChat[S.waChat.length-1]||"";
     if(!text){S.waHeard="Message illa pa. Box tap panni keyboard-la type pannunga, illa Mic pesunga.";renderOS();openKeyboard("whatsapp");return;}
-    S.waDraft=text;
-    openWeb("https://wa.me/?text="+encodeURIComponent(text));
+    var num=S.waNum.replace(/[^0-9]/g,"");
+    openWeb("https://wa.me/"+num+"?text="+encodeURIComponent(text));
   }
   else if(act==="wamic")startWaMic();
   else if(act==="game")gameAction(id,el);
@@ -4550,9 +5418,10 @@ document.addEventListener("input",function(ev){
   if(k==="ipd")S.ipd=v;
   else if(k==="bright")S.bright=v;
   else if(k==="dwell")S.dwellMs=v;
+  else if(k==="glass"){S.glass=v;stage.style.setProperty("--glassA",Math.max(0.45,Math.min(0.98,v/100)));}
   $$('[data-set="'+k+'"]').forEach(function(x){if(x!==el)x.value=v;});
   $$('[data-val="'+k+'"]').forEach(function(x){
-    x.textContent=k==="bright"?v+"%":k==="dwell"?(v/1000).toFixed(1)+"s":v;
+    x.textContent=(k==="bright"||k==="glass")?v+"%":k==="dwell"?(v/1000).toFixed(1)+"s":v;
   });
   applyIpd();
 });
@@ -4599,7 +5468,7 @@ function endDrag(ev){
   var d=drag;drag=null;setWinDragging(d.id,false);
   if(d.moved>8){
     lastBarTap={id:null,at:0};
-    setHudMsg("WINDOW INGA VECHACHU ✓ — HOME TAP PANNA CENTER VARUM");
+    setHudMsg("WINDOW INGA VECHACHU ✓ — DOUBLE TAP PANNA SLOT-KU VARUM");
   }else if(Date.now()-d.at<400){
     var now=Date.now();
     if(lastBarTap.id===d.id&&now-lastBarTap.at<450){
@@ -4650,7 +5519,7 @@ document.addEventListener("pointermove",function(ev){
   var h=Math.max(300,Math.min(760,resizeDrag.oh+ev.clientY-resizeDrag.sy));
   S.sizes[resizeDrag.id]={w:Math.round(w),h:Math.round(h)};
   $$('[data-win="'+resizeDrag.id+'"]').forEach(function(el){
-    el.style.flex="0 0 "+w+"px";el.style.maxWidth=w+"px";el.style.height=h+"px";
+    el.style.width=w+"px";el.style.maxWidth=w+"px";el.style.height=h+"px";
   });
 });
 document.addEventListener("pointerup",function(){resizeDrag=null;});
@@ -4766,12 +5635,27 @@ stage.addEventListener("pointermove",function(ev){
   moveGaze((x-0.5)*0.92,(ev.clientY/window.innerHeight-0.5)*0.84);
 });
 setInterval(function(){
-  if(S.mode!=="os"||(!S.vr&&!xrSession)||!gazeMoved||drag||handDrag||DRAW.cur)return;
+  var handSeen=handOn&&Date.now()-handSeenAt<2500;
+  if(S.mode!=="os"||(!S.vr&&!S.passthrough&&!xrSession)||!gazeMoved||drag||handDrag||DRAW.cur||handSeen){
+    eyes.forEach(function(e){if(e.gazedot)e.gazedot.style.display="none";});
+    if(handSeen)highlightTarget(null,"gaze-hover");
+    return;
+  }
   var x=gazePx,y=gazePy;
   if(!x&&!y)return;
   var btn=findTarget(x,y,22);
   var now=Date.now();
   highlightTarget(btn,"gaze-hover");
+  eyes.forEach(function(e,i){
+    if(!e.gazedot)return;
+    var r=e.root.getBoundingClientRect();
+    if(i===1&&!S.vr){e.gazedot.style.display="none";return;}
+    e.gazedot.style.display="block";
+    e.gazedot.style.left=(x-r.left+(i===1&&S.vr?r.width:0))+"px";
+    e.gazedot.style.top=(y-r.top)+"px";
+    e.gazedot.style.setProperty("--p",btn&&btn===dwellEl?
+      Math.min(1,(now-dwellStart)/S.dwellMs):0);
+  });
   var dwellKey=btn?((btn.dataset.act||"label")+":"+(btn.dataset.id||"")):null;
   if(dwellKey!==dwellDoneKey)dwellDoneKey=null;
   if(btn&&btn===dwellEl&&dwellKey!==dwellDoneKey){
@@ -4929,8 +5813,14 @@ function startWaMic(){
    wider release (hysteresis), so a natural thumb+index touch selects even
    when the hand is a bit far or the light is not perfect. */
 var handOn=false,handLoading=false,handsObj=null,handSending=false;
-var handComplexity=1,handSlowFrames=0;
+var handComplexity=0,handSlowFrames=0; /* lite model first: Infinix-la fast + kai seekiram theriyum */
+var handUserOff=false,handBroken=false,handStartedAt=0,handLastResultAt=0,handWatchAt=0;
+var HAND_CDNS=[
+  "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/",
+  "https://unpkg.com/@mediapipe/hands@0.4.1675469240/"];
+var handCdnIdx=0,handCanvas=document.createElement("canvas");
 var pinchCool=0,handSeenAt=0,pinchState=false,handToken=0,handErrCount=0;
+var pinch2State=false,pinch2Cool=0; /* second hand = rendu kai typing */
 var pinchStartAt=0,pinchClicked=true,handLostAt=0;
 var smoothLm=null,ratioSmooth=null,lastHandSend=0,handHudState="";
 var handDrag=null; /* {id,sx,sy,ox,oy} while pinch holds the window bar */
@@ -4956,8 +5846,12 @@ function dropHandWindow(announce){
 var handToastKey="",handToastAt=0,handToastTimer=null,handToastVisible=false;
 function updateHandHud(state,text,meter){
   var key=state+"|"+text,now=Date.now();
+  var guide=state==="load"?"Kai model internet-la load aagudhu pa, konjam wait pannunga. Varalana Kai Retry tap pannunga.":
+    state==="warn"?"Kaiya camera munnadi 30\u201350cm, palm camera pakkam, nalla light-la kaatunga. Theriyalana Camera Flip try pannunga \u2014 illana button-a tap / 1.5s paarunga.":
+    state==="err"?"Reason mela irukku pa. Kai Retry tap pannunga, illa Camera Flip panni marupadiyum kaatunga. Adhu varaikkum tap / gaze select work aagum.":"";
   eyes.forEach(function(e){
     if(e.handText.textContent!==text)e.handText.textContent=text;
+    if(e.handGuide&&e.handGuide.textContent!==guide)e.handGuide.textContent=guide;
     e.handFill.style.width=Math.round(Math.max(0,Math.min(1,meter||0))*100)+"%";
   });
   if(state==="off"){
@@ -5095,7 +5989,7 @@ function drawHandOcclusion(){
       /* soft shadow: screen kai pinnadi irukku-nu kaatum */
       var sctx=e.occShadow.getContext("2d");
       sctx.setTransform(1,0,0,1,0,0);sctx.clearRect(0,0,hw2,hh2);
-      sctx.fillStyle="rgba(3,24,22,0.5)";sctx.fillRect(0,0,hw2,hh2);
+      sctx.fillStyle="rgba(3,24,22,0.62)";sctx.fillRect(0,0,hw2,hh2);
       sctx.globalCompositeOperation="destination-in";
       sctx.drawImage(e.occMask,0,0);
       sctx.globalCompositeOperation="source-over";
@@ -5104,6 +5998,18 @@ function drawHandOcclusion(){
       ctx.drawImage(e.occShadow,Math.round(bx*sf),
         Math.round(by*sf+palmW*sf*0.09));
       ctx.restore();
+      /* white hand outline (video maari): mask-a white aakki ella pakkamum
+         konjam thalli draw panna, kai pixels mela varrappo veliya mattum
+         clean outline theriyum — screen kai pinnadi, kai munnaadi */
+      sctx.setTransform(1,0,0,1,0,0);sctx.clearRect(0,0,hw2,hh2);
+      sctx.fillStyle="rgba(255,255,255,0.95)";sctx.fillRect(0,0,hw2,hh2);
+      sctx.globalCompositeOperation="destination-in";
+      sctx.drawImage(e.occMask,0,0);
+      sctx.globalCompositeOperation="source-over";
+      var ow=Math.max(2,Math.round(2.6*sf));
+      [[-ow,0],[ow,0],[0,-ow],[0,ow],[-ow,-ow],[ow,-ow],[-ow,ow],[ow,ow]].forEach(function(off){
+        ctx.drawImage(e.occShadow,Math.round(bx*sf)+off[0],Math.round(by*sf)+off[1]);
+      });
       /* real kai pixels: live camera, background video maariye cover+mirror */
       var hctx=e.occHand.getContext("2d");
       hctx.setTransform(1,0,0,1,0,0);hctx.clearRect(0,0,hw2,hh2);
@@ -5127,12 +6033,12 @@ function pinchRatioOf(lm){
   return Math.hypot(lm[8].x-lm[4].x,lm[8].y-lm[4].y)/hs;
 }
 function palmOpenOf(lm){
-  if(pinchRatioOf(lm)<0.85)return false;
+  if(pinchRatioOf(lm)<0.68)return false;
   var tips=[8,12,16,20],pips=[6,10,14,18];
   for(var i=0;i<4;i++){
     var dt=Math.hypot(lm[tips[i]].x-lm[0].x,lm[tips[i]].y-lm[0].y);
     var dp=Math.hypot(lm[pips[i]].x-lm[0].x,lm[pips[i]].y-lm[0].y);
-    if(dt<dp*1.12)return false;
+    if(dt<dp*1.04)return false;
   }
   return true;
 }
@@ -5172,8 +6078,25 @@ function doSwipe(dir){
     setHudMsg(dir==="up"?"SWIPE ✓ SCROLL DOWN":"SWIPE ✓ SCROLL UP");
     return;
   }
-  if(S.active==="youtube"&&S.open.length===1){
-    ytSeek(dir==="left"?10:-10);
+  /* palm grid open-na swipe = adutha page of apps (video maari) */
+  if((S.homeOn||S.active==="home"||S.active==="library")&&(dir==="left"||dir==="right")){
+    gridPageGo(dir==="left"?"next":"prev");
+    return;
+  }
+  if(S.active==="youtube"&&appWindows().length===1&&!S.homeOn){
+    if(S.cinema){ytSeek(dir==="left"?10:-10);return;}
+    /* YouTube grid swipe = adutha page */
+    S.ytPage=dir==="left"?(S.ytPage+1)%3:(S.ytPage+2)%3;
+    renderOS();
+    setHudMsg("YOUTUBE GRID PAGE "+(S.ytPage+1)+"/3 ✓");
+    return;
+  }
+  var openApps=appWindows();
+  if(openApps.length>1&&!S.homeOn){
+    var ci=openApps.indexOf(S.active);if(ci<0)ci=0;
+    var nxt=openApps[(ci+(dir==="left"?1:openApps.length-1))%openApps.length];
+    focusWin(nxt);
+    setHudMsg("SWIPE ✓ "+WIN[nxt].t.toUpperCase()+" WINDOW MUNNADI");
     return;
   }
   var i=SWIPE_ORDER.indexOf(S.active);
@@ -5216,6 +6139,7 @@ function indexAngleDeg(pts){
 }
 function onHandResults(res){
   if(!handOn)return;
+  handLastResultAt=Date.now();
   var lm=res&&res.multiHandLandmarks&&res.multiHandLandmarks[0];
   var now=Date.now();
   if(!lm){
@@ -5231,7 +6155,12 @@ function onHandResults(res){
     highlightTarget(null,"hand-hover");
     if(now-handSeenAt>900){
       hideRay();
-      updateHandHud("warn","KAI THERIYALA — 30\u201350cm, light-la kaatunga",0);
+      var noHandFor=now-Math.max(handSeenAt,handStartedAt);
+      updateHandHud("warn",noHandFor>14000?
+        "KAI INNUM THERIYALA — Camera Flip try pannunga, lens clean-a paarunga":
+        noHandFor>7000?
+        "KAI THERIYALA — palm camera pakkam, viral virichu kaatunga":
+        "KAI THERIYALA — 30\u201350cm, light-la kaatunga",0);
     }
     return;
   }
@@ -5258,12 +6187,17 @@ function onHandResults(res){
   var leftMid=mapToEye(eyes[0],mid.x,mid.y);
   var leftTip=mapToEye(eyes[0],t.x,t.y);
   /* sample along the stick line: app mela line patta select aagum */
-  var target=findTarget(leftTip.vx,leftTip.vy,30)||
-    findTarget(leftMid.vx,leftMid.vy,28)||findTarget(leftEnd.vx,leftEnd.vy,26);
+  /* Quest style: kai kitta (perusa theriyum) = direct pinch, fingertip dhaan
+     cursor; kai dhooram = dashed ray. handScale perusu = kai close. */
+  var directMode=handScale>0.21;
+  var target=directMode?findTarget(leftTip.vx,leftTip.vy,16):
+    (findTarget(leftTip.vx,leftTip.vy,30)||
+     findTarget(leftMid.vx,leftMid.vy,28)||findTarget(leftEnd.vx,leftEnd.vy,26));
   /* window bar (title / grab pill) mela line vecha, pinch = window pidikkum.
      Close button mela vecha mattum close dhaan, drag illa. */
   var grabId=handDrag?handDrag.id:
-    (findGrabBar(leftEnd.vx,leftEnd.vy,6)||findGrabBar(leftTip.vx,leftTip.vy,6));
+    (directMode?findGrabBar(leftTip.vx,leftTip.vy,10):
+     (findGrabBar(leftEnd.vx,leftEnd.vy,6)||findGrabBar(leftTip.vx,leftTip.vy,6)));
   /* app button wins over the grab bar: click open aaganum, drag apram */
   if(grabId&&target&&!handDrag)grabId=null;
   if(grabId&&!handDrag)target=null;
@@ -5298,11 +6232,23 @@ function onHandResults(res){
     var r=e.root.getBoundingClientRect();
     e.ray.setAttribute("viewBox","0 0 "+r.width+" "+r.height);
     e.ray.style.display="block";
-    e.ray.setAttribute("class","handray"+(pinchState?" pinch":"")+((grabId||kbGrab)?" grab":""));
+    e.ray.setAttribute("class","handray"+(pinchState?" pinch":"")+((grabId||kbGrab)?" grab":"")+
+      (directMode?" direct":" far"));
     var mapped=[mapToEye(e,smoothLm[0].x,smoothLm[0].y),mapToEye(e,smoothLm[8].x,smoothLm[8].y)];
     var endPt=mapToEye(e,end.x,end.y);
-    var ringPt=drawPt?mapped[1]:(tr?{x:tr.left+tr.width/2-r.left+(i===1&&S.vr?r.width:0),
+    var ringPt=drawPt||directMode?mapped[1]:(tr?{x:tr.left+tr.width/2-r.left+(i===1&&S.vr?r.width:0),
                    y:tr.top+tr.height/2-r.top}:endPt);
+    if(directMode&&tr)ringPt={x:tr.left+tr.width/2-r.left+(i===1&&S.vr?r.width:0),y:tr.top+tr.height/2-r.top};
+    /* kai skeleton + joints: outline eppovum theriyum, occlusion irundhalum illanalum */
+    var chains=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+    chains.forEach(function(chain,ci){
+      if(e.skels[ci])e.skels[ci].setAttribute("points",chain.map(function(li){
+        var q=mapToEye(e,smoothLm[li].x,smoothLm[li].y);return q.x+","+q.y;}).join(" "));
+    });
+    e.joints.forEach(function(jc,li){
+      var q=mapToEye(e,smoothLm[li].x,smoothLm[li].y);
+      jc.setAttribute("cx",q.x);jc.setAttribute("cy",q.y);
+    });
     e.rayLine.setAttribute("x1",mapped[0].x);e.rayLine.setAttribute("y1",mapped[0].y);
     e.rayLine.setAttribute("x2",ringPt.x);e.rayLine.setAttribute("y2",ringPt.y);
     e.ring.setAttribute("cx",ringPt.x);e.ring.setAttribute("cy",ringPt.y);
@@ -5318,8 +6264,52 @@ function onHandResults(res){
     });
   }else smoothLm2=null;
   drawHandOcclusion();
-  /* both hands pinch = zoom the focused window (hands apart = bigger) */
-  var bothPinch=!!(lm2&&pinchRatioOf(lm)<0.52&&pinchRatioOf(lm2)<0.52);
+  /* rendu kai typing: second hand fingertip ring keyboard mela theriyum,
+     pinch panna andha letter type aagum (video-la rendu kaiyum type pannum) */
+  var tip2=null,target2=null;
+  if(smoothLm2){
+    tip2=mapToEye(eyes[0],smoothLm2[8].x,smoothLm2[8].y);
+    if(KB.open)target2=findTarget(tip2.vx,tip2.vy,14);
+    if(target2&&!(target2.classList&&(target2.classList.contains("kbkey")||target2.classList.contains("kbsug"))))target2=null;
+  }
+  eyes.forEach(function(e){
+    if(!e.ring2)return;
+    if(smoothLm2){
+      var p2=mapToEye(e,smoothLm2[8].x,smoothLm2[8].y);
+      e.ring2.style.display="block";
+      e.ring2.setAttribute("cx",p2.x);e.ring2.setAttribute("cy",p2.y);
+      e.ring2.setAttribute("r",target2?19:14);
+    }else e.ring2.style.display="none";
+  });
+  $$(".hand2-hover").forEach(function(el){el.classList.remove("hand2-hover");});
+  if(target2){
+    var a2=target2.dataset?target2.dataset.act:null,i2=target2.dataset?target2.dataset.id:null;
+    $$("#stage [data-act]").forEach(function(el){
+      if(el.dataset.act===a2&&(el.dataset.id||null)===(i2||null))el.classList.add("hand2-hover");
+    });
+  }
+  if(KB.open&&lm2){
+    var ratio2=pinchRatioOf(lm2);
+    if(!pinch2State&&ratio2<0.54){
+      pinch2State=true;
+      eyes.forEach(function(e){e.ray.classList.add("pinch2");});
+      if(target2&&now>pinch2Cool){
+        pinch2Cool=now+420;
+        setHudMsg("RENDU KAI TYPE ✓");
+        target2.click();
+      }
+    }else if(pinch2State&&ratio2>0.70){
+      pinch2State=false;
+      eyes.forEach(function(e){e.ray.classList.remove("pinch2");});
+    }
+  }else if(pinch2State){
+    pinch2State=false;
+    eyes.forEach(function(e){e.ray.classList.remove("pinch2");});
+  }
+  /* both hands pinch = zoom the focused window (hands apart = bigger).
+     Keyboard-la rendu kaiyum type pandrappo zoom varadhu. */
+  var typingBoth=KB.open&&(target2||(target&&target.classList&&target.classList.contains("kbkey")));
+  var bothPinch=!!(lm2&&!typingBoth&&pinchRatioOf(lm)<0.52&&pinchRatioOf(lm2)<0.52);
   if(bothPinch){
     var zdist=Math.max(0.03,Math.hypot(lm[8].x-lm2[8].x,lm[8].y-lm2[8].y));
     if(!zoomState){
@@ -5338,7 +6328,6 @@ function onHandResults(res){
     return;
   }
   if(zoomState){zoomState=null;pinchCool=now+700;}
-  palmSince=0;
   /* two-finger zoom: index + middle viral virichu (✌) thallunga = perusu,
      kitta kondu vaanga = chinnadhu. Keyboard open-na keyboard zoom aagum. */
   if(!handDrag&&!kbHandDrag&&!(DRAW.cur&&DRAW.cur.src==="hand")&&victoryPose(lm)){
@@ -5360,6 +6349,26 @@ function onHandResults(res){
   if(victoryState){victoryState=null;pinchCool=now+650;}
   /* swipe: open palm-a veesi vidunga. Left/right = next app/video,
      up/down = scroll. Pinch / drag / draw time-la swipe varadhu. */
+  /* palm-up: open palm, wrist keela, fingers mela — wrist menu kai mela varum */
+  var palmUp=palmOpenOf(lm)&&ratioSmooth>0.60&&lm[0].y>lm[9].y-0.05&&lm[0].y>0.34;
+  if(palmUp&&!pinchState&&!handDrag&&!kbHandDrag){
+    if(!palmSince)palmSince=now;
+    wristPalmAt=now;
+    if(now-palmSince>280&&!S.wristOn){S.wristOn=true;wristAuto=true;renderOS();
+      setHudMsg("PALM UP ✓ — WRIST BUTTONS · APPS PINCH PANNA GRID VARUM");}
+    if(S.wristOn)eyes.forEach(function(e,i){
+      if(!e.wrist)return;
+      var wp=mapToEye(e,smoothLm[0].x,smoothLm[0].y);
+      e.wrist.style.left=wp.x+"px";e.wrist.style.top=wp.y+"px";
+    });
+  }else{
+    if(!palmUp)palmSince=0;
+    /* palm keela thiruppina wrist buttons maraiyum (video maari);
+       Options-la manual-a KAATU panna maraiyadhu */
+    if(wristAuto&&S.wristOn&&wristPalmAt&&now-wristPalmAt>1400&&!pinchState){
+      S.wristOn=false;wristAuto=false;renderOS();
+    }
+  }
   var swipeFired=false;
   if(!pinchState&&!handDrag&&!kbHandDrag&&!radialOn&&
      !(DRAW.cur&&DRAW.cur.src==="hand")&&palmOpenOf(lm)&&ratioSmooth>0.72){
@@ -5456,40 +6465,80 @@ function onHandResults(res){
     target?(KB.open?"LETTER MELA \u2713 PINCH / AIR-CLICK PANNUNGA":
       S.gesture==="air"?"LINE APP MELA \u2713 AIR-CLICK PANNUNGA":
       "LINE APP MELA \u2713 PINCH / AIR-CLICK PANNUNGA"):
-    "KAI THERIYUDHU \u2713",
+    directMode?"KAI KITTA \u2713 DIRECT PINCH — FINGERTIP MELA PINCH PANNUNGA":"KAI THERIYUDHU \u2713 — DASHED RAY APP MELA VEINGA",
     meter);
 }
+function makeHands(){
+  var base=HAND_CDNS[handCdnIdx];
+  handsObj=new window.Hands({locateFile:function(f){return base+f;}});
+  handsObj.setOptions({maxNumHands:2,modelComplexity:handComplexity,
+    minDetectionConfidence:0.3,minTrackingConfidence:0.3});
+  handsObj.onResults(onHandResults);
+}
+function handFailover(reason){
+  if(handCdnIdx>=HAND_CDNS.length-1){
+    handBroken=true;
+    updateHandHud("err","KAI MODEL LOAD AAGALA — internet check panni Kai Retry tap pannunga",0);
+    return;
+  }
+  handCdnIdx++;handsObj=null;handSending=false;handErrCount=0;
+  handLastResultAt=Date.now();handStartedAt=Date.now();
+  updateHandHud("load","KAI MARUPADIYUM LOAD AAGUDHU… ("+(handCdnIdx+1)+"/"+HAND_CDNS.length+")",0);
+  handNote("Kai model load prachanai pa ("+reason+") — vera vazhiyila marupadiyum try pandren.");
+  try{makeHands();}catch(e){handFailover("model start aagala");}
+}
 function handLoop(token){
-  if(!handOn||!handsObj||token!==handToken)return;
+  if(!handOn||token!==handToken)return;
   var v=eyes[0].video,now=Date.now();
+  if(!handsObj){requestAnimationFrame(function(){handLoop(token);});return;}
+  /* watchdog: model files varalana result-e varadhu — vera CDN try pannum */
+  if(now-handWatchAt>1000){
+    handWatchAt=now;
+    if(!handLoading&&handLastResultAt&&now-handLastResultAt>9000&&stream)
+      handFailover("model response illa");
+  }
   if(!stream){
-    updateHandHud("err","CAMERA OFF — Kai button tap pannunga",0);
+    if(camPromise)updateHandHud("load","CAMERA MAARUDHU… kai marupadiyum varum",0);
+    else updateHandHud("err","CAMERA OFF — Kai Retry illa Camera Flip tap pannunga",0);
   }else if(v.readyState>=2&&v.videoWidth&&!handSending&&now-lastHandSend>=33){
     lastHandSend=now;handSending=true;
-    handsObj.send({image:v}).then(function(){handSending=false;handErrCount=0;
-      /* full model slow-na automatic-a fast model: pinch eppovum smooth */
-      if(Date.now()-now>150){if(++handSlowFrames>24&&handComplexity===1){
-        handComplexity=0;handSlowFrames=0;
-        try{handsObj.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:0.35,minTrackingConfidence:0.35});}catch(e){}
-        setHudMsg("KAI FAST MODE — PINCH SMOOTH-A IRUKKUM");}}
+    /* periya video-va chinna canvas-a anuppuna kai seekiram + smooth-a theriyum */
+    var vw=v.videoWidth,vh=v.videoHeight,sc=Math.min(1,640/Math.max(vw,vh));
+    var cw=Math.max(2,Math.round(vw*sc)),ch=Math.max(2,Math.round(vh*sc));
+    if(handCanvas.width!==cw||handCanvas.height!==ch){handCanvas.width=cw;handCanvas.height=ch;}
+    try{handCanvas.getContext("2d").drawImage(v,0,0,cw,ch);}catch(e){}
+    handsObj.send({image:handCanvas}).then(function(){handSending=false;handErrCount=0;
+      if(Date.now()-now>220&&handSlowFrames<999)handSlowFrames++;
       else if(handSlowFrames>0)handSlowFrames--;})
       .catch(function(){
         handSending=false;handErrCount++;
-        if(handErrCount>8)updateHandHud("err","KAI ERROR — Kai OFF/ON pannunga, illa 1.5s paarunga",0);
+        if(handErrCount>=4)handFailover("model error");
+        else if(handErrCount>1)updateHandHud("load","KAI LOAD AAGUDHU… konjam wait pannunga",0);
       });
+  }else if(stream&&v.readyState<2){
+    var pp=v.play();if(pp&&pp.catch)pp.catch(function(){});
   }
   requestAnimationFrame(function(){handLoop(token);});
 }
 function loadHands(){
-  return new Promise(function(resolve){
-    if(window.Hands)return resolve(true);
-    var done=false;
-    var s=document.createElement("script");
-    s.src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js";
-    s.onload=function(){if(!done){done=true;resolve(!!window.Hands);}};
-    s.onerror=function(){if(!done){done=true;resolve(false);}};
-    setTimeout(function(){if(!done){done=true;resolve(!!window.Hands);}},20000);
-    document.head.appendChild(s);
+  if(window.Hands)return Promise.resolve(true);
+  function tryCdn(i){
+    if(i>=HAND_CDNS.length)return Promise.resolve(false);
+    handCdnIdx=i;
+    updateHandHud("load","KAI MODEL LOAD AAGUDHU… ("+(i+1)+"/"+HAND_CDNS.length+")",0);
+    return new Promise(function(resolve){
+      var done=false;
+      var sc=document.createElement("script");
+      sc.src=HAND_CDNS[i]+"hands.js";
+      sc.onload=function(){if(!done){done=true;resolve(!!window.Hands);}};
+      sc.onerror=function(){if(!done){done=true;resolve(false);}};
+      setTimeout(function(){if(!done){done=true;resolve(!!window.Hands);}},15000);
+      document.head.appendChild(sc);
+    }).then(function(ok){return ok?true:tryCdn(i+1);});
+  }
+  return tryCdn(handCdnIdx).then(function(ok){
+    if(!ok&&handCdnIdx>0)return tryCdn(0);
+    return ok;
   });
 }
 function stopHand(msg){
@@ -5506,13 +6555,19 @@ function stopHand(msg){
 function startHand(){
   if(handOn||handLoading)return;
   var token=++handToken;
+  handUserOff=false;handBroken=false;
   handLoading=true;handOn=true;handSeenAt=Date.now();handErrCount=0;
+  handStartedAt=Date.now();handLastResultAt=Date.now();handWatchAt=Date.now();
   renderOS();
   updateHandHud("load","KAI TRACKING LOAD AAGUDHU…",0);
   handNote("Kai tracking load aagudhu pa — first <b>camera ON</b> aaganum, apram kai model load aagum.");
-  var camStep=stream?Promise.resolve(true):(function(){
-    S.passthrough=true;renderOS();return startCamera();
-  })();
+  S.passthrough=true;
+  eyes.forEach(function(e){
+    if(stream){e.video.style.display="block";
+      var pp=e.video.play();if(pp&&pp.catch)pp.catch(function(){});}
+  });
+  renderOS();
+  var camStep=stream?Promise.resolve(true):startCamera();
   camStep.then(function(ok){
     if(token!==handToken)return null;
     if(!ok||!stream)throw new Error("camera");
@@ -5521,14 +6576,8 @@ function startHand(){
   }).then(function(ok){
     if(token!==handToken||ok===null)return;
     if(!ok||!window.Hands)throw new Error("cdn");
-    if(!handsObj){
-      handsObj=new window.Hands({locateFile:function(f){
-        return "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/"+f;
-      }});
-      handsObj.setOptions({maxNumHands:2,modelComplexity:handComplexity,minDetectionConfidence:0.35,minTrackingConfidence:0.35});
-      handsObj.onResults(onHandResults);
-    }
-    handLoading=false;handSeenAt=Date.now();
+    if(!handsObj)makeHands();
+    handLoading=false;handSeenAt=Date.now();handStartedAt=Date.now();handLastResultAt=Date.now();
     renderOS();
     updateHandHud("warn","KAI THERIYALA — 30\u201350cm, light-la kaatunga",0);
     handNote("Kai tracking <b>ON</b> pa. Kaiya <b>30–50 cm</b> thalli veinga, <b>thumb + index pinch</b> panna select aagum.");
@@ -5537,16 +6586,17 @@ function startHand(){
   }).catch(function(err){
     if(token!==handToken)return;
     handOn=false;handLoading=false;hideRay();renderOS();
+    handBroken=!(err&&err.message==="camera");
     var text=(err&&err.message==="camera")
-      ?"CAMERA ON AAGALA — Chrome-la Allow kudunga"
-      :"KAI LOAD AAGALA — Kai button marupadiyum tap pannunga";
+      ?"CAMERA ON AAGALA — Chrome-la Allow kudunga, illa Camera Flip try pannunga"
+      :"KAI MODEL LOAD AAGALA — internet check panni Kai Retry tap pannunga";
     updateHandHud("err",text,0);
     handNote(text+". Adhu varaikkum <b>button-a 1.5s paarunga</b> (gaze select) illa <b>tap</b> pannunga — rendu-me work aagum.");
     setHudMsg("PINCH VARALANA GAZE 1.5S / TAP USE PANNUNGA");
   });
 }
 function toggleHand(){
-  if(handOn||handLoading)stopHand("Kai tracking OFF. Pinch venum-na floating dock-la <b>Kai button</b> tap pannunga.");
+  if(handOn||handLoading){handUserOff=true;stopHand("Kai tracking OFF. Pinch venum-na floating dock-la <b>Kai button</b> tap pannunga.");}
   else startHand();
 }
 
@@ -6076,7 +7126,7 @@ function phyStartCamera(){
     PHY.stream=stream;PHY.ownStream=false;camStep=Promise.resolve(true);
   }else{
     camStep=navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:PHY.facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}},audio:false
+      video:{facingMode:{ideal:PHY.facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false
     }).then(function(s){PHY.stream=s;PHY.ownStream=true;return true;})
       .catch(function(){return false;});
   }
@@ -6447,7 +7497,7 @@ function enterXRSession(session,mode){
   setupDone=true;
   setRadial(false);closeKeyboard(false);
   S.mode="os";S.vr=false;S.passthrough=(mode==="immersive-ar");S.env="room";
-  S.cinema=false;S.multi=false;S.minimized=false;
+  S.cinema=false;S.multi=false;S.minimized=false;S.homeOn=false;S.maxWin=null;
   S.windows=["home"];S.open=["home"];S.active="home";
   anchorBase=null;gazeBase=null;anchorTarget={x:0,y:0};anchorCur={x:0,y:0};applyAnchor();
   stage.className="open xr"+(mode==="immersive-vr"?" xr-vr":"");
